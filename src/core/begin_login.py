@@ -24,6 +24,11 @@ class LoginScreen:
         self.TOUCH_SOUND_PATH = os.path.join(self.BASE_DIR, "assets", "music", "Genshin Impact [Duang].mp3")
         self.touch_sound = pygame.mixer.Sound(self.TOUCH_SOUND_PATH)
 
+        # 加载原神图标
+        self.GENSHEN_ICON_PATH = os.path.join(self.BASE_DIR, "assets", "images", "png","Genshin.png")
+        self.genshin_icon = pygame.image.load(self.GENSHEN_ICON_PATH)
+        self.genshin_icon = pygame.transform.smoothscale(self.genshin_icon, (100, 100))
+
         # BGM 循环播放
         pygame.mixer.music.load(self.MUSIC_PATH)
         pygame.mixer.music.play(-1)
@@ -35,6 +40,10 @@ class LoginScreen:
         # 设置窗口大小
         self.screen = pygame.display.set_mode(self.WINDOW_SIZE)
         self.screen.blit(self.image, (0, 0))
+         # 在窗口上方中央显示原神图标
+        icon_rect = self.genshin_icon.get_rect()
+        icon_rect.midtop = (self.WINDOW_SIZE[0] // 2, 0)
+        self.screen.blit(self.genshin_icon, icon_rect)
 
         # 按钮参数
         self.rect_begin_color = (100,121,164)
