@@ -73,6 +73,6 @@ class game:
                     running = False
         pygame.quit()
 
-test = game()
-test.start_game()
+# test = game()
+# test.start_game()
 

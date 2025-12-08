@@ -1,18 +1,22 @@
 import pygame
 import os
 import sys
-from core import game
+from core.game import game
+from core.loading import LoadingScreen
 
 class LoginScreen:
     def __init__(self):
         pygame.init()
         pygame.mixer.init()
 
+        # 设置标题
+        pygame.display.set_caption("Hello Genshin!")
+
         self.WINDOW_SIZE = (1000, 800)
         # 获取src目录
         self.BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        # 图片资源路径
-        self.IMAGE_PATH = os.path.join(self.BASE_DIR, "assets", "images", "jpg", "Genshen.jpg")
+        # 帧动画资源路径
+        self.FRAME_PATH = os.path.join(self.BASE_DIR, "assets", "Genshin_Frame")
         # 音频文件路径
         self.MUSIC_PATH = os.path.join(self.BASE_DIR,"assets","music","HOYO-MiX-GenshinImpactMainTheme.flac")
 
@@ -33,19 +37,27 @@ class LoginScreen:
         pygame.mixer.music.load(self.MUSIC_PATH)
         pygame.mixer.music.play(-1)
 
-        # 背景图片展示，和窗口大小一样
-        self.image = pygame.image.load(self.IMAGE_PATH)
-        self.image = pygame.transform.scale(self.image, self.WINDOW_SIZE)
+        # 加载帧动画图片列表
+        self.frames = []
+        for fname in sorted(os.listdir(self.FRAME_PATH)):
+            if fname.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.gif')):
+                img = pygame.image.load(os.path.join(self.FRAME_PATH, fname))
+                img = pygame.transform.scale(img, self.WINDOW_SIZE)
+                self.frames.append(img)
+        self.frame_index = 0
+        self.frame_timer = 0
+        self.frame_interval = 100  # 每帧间隔毫秒，可调整
 
         # 设置窗口大小
         self.screen = pygame.display.set_mode(self.WINDOW_SIZE)
-        self.screen.blit(self.image, (0, 0))
+        if self.frames:
+            self.screen.blit(self.frames[0], (0, 0))
          # 在窗口上方中央显示原神图标
         icon_rect = self.genshin_icon.get_rect()
         icon_rect.midtop = (self.WINDOW_SIZE[0] // 2, 0)
         self.screen.blit(self.genshin_icon, icon_rect)
 
-        # 按钮参数
+        # 绘制矩形来当按钮
         self.rect_begin_color = (100,121,164)
         self.rect_begin_pos = (700, 400, 200, 50)
         pygame.draw.rect(self.screen, self.rect_begin_color, self.rect_begin_pos, 0)
@@ -70,7 +82,9 @@ class LoginScreen:
 
     def run(self):
         hovered_last = False
+        clock = pygame.time.Clock()
         while True:
+            # 按键事件的处理
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     pygame.quit()
@@ -80,18 +94,41 @@ class LoginScreen:
                     rect1 = pygame.Rect(self.rect_begin_pos)
                     if rect1.collidepoint(mouse_pos):
                         self.click_sound.play()
+                        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
                         pygame.mixer.music.pause()
-                        pygame.time.wait(int(self.click_sound.get_length() * 1000))
-                        # 进入下一个游戏界面
-                        game.start_game()
+                        loading = LoadingScreen(self.screen, self.WINDOW_SIZE)
+                        loading.show_progress_bar()
+                        play_game = game()
+                        play_game.start_game()
                         pygame.quit()
                         sys.exit()
-            # 当鼠标移动到“开始游戏”和“历史记录”的时候鼠标改变状态
+            # 帧动画播放
+            if self.frames:
+                self.frame_timer += clock.get_time()
+                if self.frame_timer >= self.frame_interval:
+                    self.frame_index = (self.frame_index + 1) % len(self.frames)
+                    self.frame_timer = 0
+                self.screen.blit(self.frames[self.frame_index], (0, 0))
+                # 重新绘制图标和按钮并且每帧进行刷新
+                icon_rect = self.genshin_icon.get_rect()
+                icon_rect.midtop = (self.WINDOW_SIZE[0] // 2, 0)
+                self.screen.blit(self.genshin_icon, icon_rect)
+                pygame.draw.rect(self.screen, self.rect_begin_color, self.rect_begin_pos, 0)
+                pygame.draw.rect(self.screen, self.rect_history_color, self.rect_history_pos, 0)
+                font = pygame.font.SysFont("SimHei", 20)
+                text_surface = font.render("开始游戏", True, (255, 255, 255))
+                text_rect = text_surface.get_rect(center=(self.rect_begin_pos[0] + self.rect_begin_pos[2] // 2, self.rect_begin_pos[1] + self.rect_begin_pos[3] // 2))
+                self.screen.blit(text_surface, text_rect)
+                text_surface = font.render("历史记录", True, (255, 255, 255))
+                text_rect = text_surface.get_rect(center=(self.rect_history_pos[0] + self.rect_history_pos[2] // 2, self.rect_history_pos[1] + self.rect_history_pos[3] // 2))
+                self.screen.blit(text_surface, text_rect)
+                pygame.display.flip()
+            # 鼠标移动到“开始游戏”和“历史记录”的时候鼠标改变状态
             mouse_pos = pygame.mouse.get_pos()
             rect1 = pygame.Rect(self.rect_begin_pos)
             rect2 = pygame.Rect(self.rect_history_pos)
             hovered_now = rect1.collidepoint(mouse_pos) or rect2.collidepoint(mouse_pos)
-            # 鼠标移动到“开始游戏”和“历史记录”的时候音效只响一次
+            # 让触碰音效是响一次
             if hovered_now:
                 pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND)
                 if not hovered_last:
@@ -99,3 +136,4 @@ class LoginScreen:
             else:
                 pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
             hovered_last = hovered_now
+            clock.tick(60)  # 控制帧率
