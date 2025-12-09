@@ -214,6 +214,7 @@ class game:
         
         pygame.quit()
 
-test = game()
-test.start_game()
+if __name__ == "__main__":
+    test = game()
+    test.start_game()
 

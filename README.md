@@ -4,9 +4,7 @@
 
 安装项目依赖
 
-`uv venv`
-
-`uv pip install .`
+`uv sync`
 
 运行项目
 
