@@ -35,6 +35,13 @@ class LoginScreen:
         self.genshin_icon = pygame.image.load(self.GENSHEN_ICON_PATH)
         self.genshin_icon = pygame.transform.smoothscale(self.genshin_icon, (100, 100))
 
+        # 加载鼠标图片
+        self.cursor_path = os.path.join(self.BASE_DIR, "assets", "images", "png", "T_Mouse.png")
+        if os.path.exists(self.cursor_path):
+            self.cursor_img = pygame.image.load(self.cursor_path)
+        else:
+            self.cursor_img = None
+
         # 懒加载帧动画
         self.frame_animation = LazyFrameAnimation(
             folder=self.FRAME_PATH,
@@ -45,6 +52,9 @@ class LoginScreen:
 
         # 设置窗口
         self.screen = pygame.display.set_mode(self.WINDOW_SIZE)
+        # 加载自定义鼠标图片的像素格式
+        if self.cursor_img is not None:
+            self.cursor_img = self.cursor_img.convert_alpha()
 
         # BGM
         pygame.mixer.music.load(self.MUSIC_PATH)
@@ -57,9 +67,11 @@ class LoginScreen:
         self.rect_history_color = (100, 121, 164)
         self.rect_history_pos = (700, 500, 200, 50)
 
+
     def run(self):
         hovered_last = False
         clock = pygame.time.Clock()
+        mouse_in_window = False
 
         while True:
             # 事件处理
@@ -74,6 +86,8 @@ class LoginScreen:
                     # 当鼠标触碰到“开始游戏”或“历史记录”时变成可点击状态
                     if rect1.collidepoint(mouse_pos):
                         self.click_sound.play()
+                        # 恢复系统鼠标可见
+                        pygame.mouse.set_visible(True)
                         pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
                         # 暂停主BGM
                         pygame.mixer.music.pause()
@@ -86,6 +100,13 @@ class LoginScreen:
 
                         pygame.quit()
                         sys.exit()
+                # 判断鼠标是否进入或离开窗口
+                elif event.type == pygame.WINDOWENTER:
+                    mouse_in_window = True
+                    pygame.mouse.set_visible(False)  # 隐藏系统鼠标
+                elif event.type == pygame.WINDOWLEAVE:
+                    mouse_in_window = False
+                    pygame.mouse.set_visible(True)  # 显示系统鼠标
 
             # 帧动画播放
             self.frame_animation.update()
@@ -119,6 +140,11 @@ class LoginScreen:
             ))
             self.screen.blit(text_surface, text_rect)
 
+            # 如果鼠标在窗口内，则绘制自定义鼠标
+            if mouse_in_window and self.cursor_img is not None:
+                x, y = pygame.mouse.get_pos()
+                self.screen.blit(self.cursor_img, (x, y))
+
             # 刷新绘制
             pygame.display.flip()
 
@@ -130,11 +156,13 @@ class LoginScreen:
             hovered_now = rect1.collidepoint(mouse_pos) or rect2.collidepoint(mouse_pos)
             #让鼠标触碰的音效只响一次
             if hovered_now:
-                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND)
+                if not mouse_in_window:
+                    pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_HAND)
                 if not hovered_last:
                     self.touch_sound.play()
             else:
-                pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+                if not mouse_in_window:
+                    pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
 
             hovered_last = hovered_now
             clock.tick(60) # 控制主帧率
