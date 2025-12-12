@@ -25,6 +25,9 @@ class game:
         self.screen_height = 800
         self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
         pygame.display.set_caption("游戏界面")
+
+        # 初始化音频加载
+        pygame.mixer.init()
         
         # 初始化时钟（控制帧率）
         self.clock = pygame.time.Clock()
@@ -34,6 +37,11 @@ class game:
 
         # 加载背景图（容错处理）
         self.bg_image = self.load_background()
+
+        # 加载BGM并循环播放
+        self.MUSIC_PATH = os.path.join(self.BASE_DIR, "assets", "music", "品茗尝清心.ogg")
+        pygame.mixer.music.load(self.MUSIC_PATH)
+        pygame.mixer.music.play(-1)
 
         # 预加载左右方向的鱼GIF帧和延迟
         self.fish_assets = {
