@@ -2,7 +2,7 @@ import pygame
 import os
 import sys
 import re
-from core.game import game
+from core.game import Game
 from core.loading import LoadingScreen
 from core.lazy_frame_animation import LazyFrameAnimation
 
@@ -95,8 +95,8 @@ class LoginScreen:
                         loading = LoadingScreen(self.screen, self.WINDOW_SIZE)
                         loading.show_progress_bar()
                         # 加载并且运行游戏窗口
-                        play_game = game()
-                        play_game.start_game()
+                        play_game = Game()
+                        play_game.run()
 
                         pygame.quit()
                         sys.exit()
