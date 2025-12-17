@@ -2,6 +2,7 @@ import pygame
 import os
 import sys
 import re
+import webbrowser
 from core.game import Game
 from core.loading import LoadingScreen
 from core.lazy_frame_animation import LazyFrameAnimation
@@ -15,6 +16,8 @@ class LoginScreen:
         pygame.display.set_caption("Hello Genshin!")
 
         self.WINDOW_SIZE = (1000, 800)
+
+        self.URL = 'https://www.yuanshen.com/#/'
 
         # 获取 src 目录
         self.BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -41,14 +44,28 @@ class LoginScreen:
             self.cursor_img = pygame.image.load(self.cursor_path)
         else:
             self.cursor_img = None
+        
+        # 神奇按钮
+        self.CLICK_ME_PATH = os.path.join(self.BASE_DIR, "assets", "images", "png", "ClickMe.png")
+        self.click_me_icon = pygame.image.load(self.CLICK_ME_PATH)
 
-        # 懒加载帧动画
-        self.frame_animation = LazyFrameAnimation(
-            folder=self.FRAME_PATH,
-            window_size=self.WINDOW_SIZE,
-            fps=30,
-            max_cache=40
-        )
+
+
+        # 判断Genshin_Frame文件夹是否存在
+        if os.path.exists(self.FRAME_PATH) and os.path.isdir(self.FRAME_PATH):
+            self.has_frame_animation = True
+            self.frame_animation = LazyFrameAnimation(
+                folder=self.FRAME_PATH,
+                window_size=self.WINDOW_SIZE,
+                fps=30,
+                max_cache=40
+            )
+        else:
+            self.has_frame_animation = False
+            # 加载背景图
+            self.BG_IMG_PATH = os.path.join(self.BASE_DIR, "assets", "images", "png", "Genshin_0.png")
+            self.bg_img = pygame.image.load(self.BG_IMG_PATH)
+            self.bg_img = pygame.transform.smoothscale(self.bg_img, self.WINDOW_SIZE)
 
         # 设置窗口
         self.screen = pygame.display.set_mode(self.WINDOW_SIZE)
@@ -83,6 +100,11 @@ class LoginScreen:
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     mouse_pos = pygame.mouse.get_pos()
                     rect1 = pygame.Rect(self.rect_begin_pos)
+                    # 神奇按钮
+                    button_rect = self.click_me_icon.get_rect()
+                    button_rect.bottomright = (self.WINDOW_SIZE[0] - 20, self.WINDOW_SIZE[1] - 20)
+                    if button_rect.collidepoint(mouse_pos):
+                        webbrowser.open(self.URL)
                     # 当鼠标触碰到“开始游戏”或“历史记录”时变成可点击状态
                     if rect1.collidepoint(mouse_pos):
                         self.click_sound.play()
@@ -108,14 +130,34 @@ class LoginScreen:
                     mouse_in_window = False
                     pygame.mouse.set_visible(True)  # 显示系统鼠标
 
-            # 帧动画播放
-            self.frame_animation.update()
-            self.frame_animation.draw(self.screen)
+
+            # 帧动画或背景图
+            if self.has_frame_animation:
+                self.frame_animation.update()
+                self.frame_animation.draw(self.screen)
+            else:
+                self.screen.blit(self.bg_img, (0, 0))
 
             # 原神图标
             icon_rect = self.genshin_icon.get_rect()
             icon_rect.midtop = (self.WINDOW_SIZE[0] // 2, 0)
             self.screen.blit(self.genshin_icon, icon_rect)
+
+            # 神奇按钮
+            button_rect = self.click_me_icon.get_rect()
+            button_rect.bottomright = (self.WINDOW_SIZE[0] - 20, self.WINDOW_SIZE[1] - 20)
+            mouse_pos = pygame.mouse.get_pos()
+            if button_rect.collidepoint(mouse_pos):
+                # 放大
+                scale = 1.15
+                new_size = (int(button_rect.width * scale), int(button_rect.height * scale))
+                scaled_icon = pygame.transform.smoothscale(self.click_me_icon, new_size)
+                # 让放大后中心点和原来一致
+                scaled_rect = scaled_icon.get_rect()
+                scaled_rect.center = button_rect.center
+                self.screen.blit(scaled_icon, scaled_rect)
+            else:
+                self.screen.blit(self.click_me_icon, button_rect)
 
             # 按钮绘制
             pygame.draw.rect(self.screen, self.rect_begin_color, self.rect_begin_pos, 0)
@@ -153,7 +195,7 @@ class LoginScreen:
             rect1 = pygame.Rect(self.rect_begin_pos)
             rect2 = pygame.Rect(self.rect_history_pos)
 
-            hovered_now = rect1.collidepoint(mouse_pos) or rect2.collidepoint(mouse_pos)
+            hovered_now = rect1.collidepoint(mouse_pos) or rect2.collidepoint(mouse_pos) or button_rect.collidepoint(mouse_pos)
             #让鼠标触碰的音效只响一次
             if hovered_now:
                 if not mouse_in_window:
