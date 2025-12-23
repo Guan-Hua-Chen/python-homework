@@ -1,0 +1,39 @@
+import os
+
+# ======================== 屏幕配置 ========================
+SCREEN_WIDTH = 1000
+SCREEN_HEIGHT = 800
+FPS = 60
+
+# ======================== UI配置 ========================
+UI_BAR_HEIGHT = 150  # 顶部UI栏高度
+UI_FONT_SIZE = 20
+UI_BG_COLOR = (0, 73, 175)
+UI_TEXT_COLOR = (255, 255, 255)
+
+# ======================== 玩家鱼配置 ========================
+PLAYER_MOVE_SPEED = 5
+PLAYER_BASE_SCALE = (50, 40)    # size=1的基础尺寸
+PLAYER_SCALE_GROWTH = (2.5, 2)   # 每升1级增加的像素
+PLAYER_INITIAL_BLOOD = 5        # 初始血量
+
+# ======================== 敌对鱼配置 ========================
+ENEMY_BASE_SCALE = (25, 20)     # size=1的基础尺寸
+ENEMY_SCALE_GROWTH = (5, 4)    # 每升1级增加的像素
+MAX_ENEMY_COUNT = 10             # 屏幕中最大敌对鱼数量
+ENEMY_SPAWN_PROBABILITY = 0.05  # 每帧生成新鱼的概率
+ENEMY_SPEED_RANGE = (1, 3)      # 敌对鱼速度范围（随尺寸增大提速）
+ENEMY_SPAWN_Y_MIN = UI_BAR_HEIGHT + 50  # Y轴最小值
+ENEMY_SPAWN_Y_MAX = SCREEN_HEIGHT - 50  # Y轴最大值
+ENEMY_SIZE_MAX_RATIO = 1        # 敌方鱼最大size = 玩家size + 此值
+ENEMY_SIZE_MIN = 1              # 敌方鱼最小size
+
+# ======================== 资源路径配置 ========================
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+BG_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "jpg", "back_ground.jpg")
+BGM_PATH = os.path.join(ASSETS_DIR, "music", "品茗尝清心.ogg")
+PLAYER_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "myFish")
+ENEMY_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "enemyFish")
+
+
