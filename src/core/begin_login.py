@@ -6,6 +6,7 @@ import webbrowser
 from core.game import Game
 from core.loading import LoadingScreen
 from core.lazy_frame_animation import LazyFrameAnimation
+from core.history_log import HistoryLog
 
 class LoginScreen:
     def __init__(self):
@@ -100,12 +101,13 @@ class LoginScreen:
                 elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
                     mouse_pos = pygame.mouse.get_pos()
                     rect1 = pygame.Rect(self.rect_begin_pos)
+                    rect2 = pygame.Rect(self.rect_history_pos)  # 历史记录按钮矩形
                     # 神奇按钮
                     button_rect = self.click_me_icon.get_rect()
                     button_rect.bottomright = (self.WINDOW_SIZE[0] - 20, self.WINDOW_SIZE[1] - 20)
                     if button_rect.collidepoint(mouse_pos):
                         webbrowser.open(self.URL)
-                    # 当鼠标触碰到“开始游戏”或“历史记录”时变成可点击状态
+                    # 当鼠标触碰到"开始游戏"或"历史记录"时变成可点击状态
                     if rect1.collidepoint(mouse_pos):
                         self.click_sound.play()
                         # 恢复系统鼠标可见
@@ -120,6 +122,19 @@ class LoginScreen:
                         play_game = Game()
                         play_game.run()
 
+                        pygame.quit()
+                        sys.exit()
+                    # 点击历史记录按钮
+                    elif rect2.collidepoint(mouse_pos):
+                        # 恢复系统鼠标可见
+                        pygame.mouse.set_visible(True)
+                        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+                        # 暂停主BGM
+                        pygame.mixer.music.pause()
+                        # 加载并运行历史记录界面
+                        history_log = HistoryLog()
+                        history_log.run()
+                        
                         pygame.quit()
                         sys.exit()
                 # 判断鼠标是否进入或离开窗口

@@ -1,6 +1,7 @@
 import pygame
 import os
 import random
+import json
 from PIL import Image, ImageSequence
 
 # ======================== 全局常量配置 ========================
@@ -338,6 +339,14 @@ class Game:
         self.enemy_fishes = []
         self.spawn_initial_enemies()
 
+        # 新增：游玩记录文件路径，保存到src/record/game_record.json
+        record_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "record")
+        os.makedirs(record_dir, exist_ok=True)
+        self.record_file = os.path.join(record_dir, "game_record.json")
+        
+        # 游戏结束状态
+        self.game_over = False
+
     def spawn_initial_enemies(self):
         """初始生成少量敌对鱼，包含比玩家小和大的鱼，提升挑战性"""
         initial_count = min(3, MAX_ENEMY_COUNT)
@@ -412,8 +421,137 @@ class Game:
                 else:
                     is_alive = self.player.lose_blood()
                     if not is_alive:
-                        pygame.quit()
-                        exit()
+                        self.save_game_record()  # 新增：保存游玩记录
+                        self.game_over = True  # 设置游戏结束状态
+
+    def save_game_record(self):
+        """保存本次游玩记录到json文件（第几次游玩，得分）"""
+        # 读取已有记录
+        try:
+            with open(self.record_file, "r", encoding="utf-8") as f:
+                records = json.load(f)
+        except Exception:
+            records = []
+        # 新增本次记录
+        play_count = len(records) + 1
+        record = {
+            "play_count": play_count,
+            "score": self.player.score
+        }
+        records.append(record)
+        # 写回文件
+        with open(self.record_file, "w", encoding="utf-8") as f:
+            json.dump(records, f, ensure_ascii=False, indent=2)
+
+    def show_game_over_dialog(self):
+        """显示游戏结束对话框"""
+        # 半透明遮罩
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))  # 半透明黑色
+        self.screen.blit(overlay, (0, 0))
+
+        # 对话框主体
+        dialog_width = 500
+        dialog_height = 300
+        dialog_x = (SCREEN_WIDTH - dialog_width) // 2
+        dialog_y = (SCREEN_HEIGHT - dialog_height) // 2
+        
+        # 绘制对话框背景
+        pygame.draw.rect(self.screen, (30, 30, 40), (dialog_x, dialog_y, dialog_width, dialog_height), border_radius=15)
+        pygame.draw.rect(self.screen, (70, 130, 180), (dialog_x, dialog_y, dialog_width, dialog_height), 3, border_radius=15)
+        
+        # 绘制标题
+        try:
+            title_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 36)
+            text_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 24)
+            button_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 22)
+        except:
+            title_font = pygame.font.Font(None, 36)
+            text_font = pygame.font.Font(None, 24)
+            button_font = pygame.font.Font(None, 22)
+        
+        title_surf = title_font.render("游戏结束", True, (255, 215, 0))
+        title_rect = title_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 50))
+        self.screen.blit(title_surf, title_rect)
+        
+        # 显示得分
+        score_text = f"最终得分: {self.player.score}"
+        score_surf = text_font.render(score_text, True, (220, 220, 220))
+        score_rect = score_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 100))
+        self.screen.blit(score_surf, score_rect)
+        
+        # 按钮区域
+        button_width = 120
+        button_height = 40
+        button_gap = 50
+        
+        # 继续游戏按钮
+        continue_button_rect = pygame.Rect(
+            dialog_x + (dialog_width - button_width * 2 - button_gap) // 2,
+            dialog_y + 180,
+            button_width,
+            button_height
+        )
+        pygame.draw.rect(self.screen, (70, 130, 180), continue_button_rect, border_radius=8)
+        pygame.draw.rect(self.screen, (100, 160, 210), continue_button_rect, 2, border_radius=8)
+        
+        continue_text = button_font.render("继续游戏", True, (255, 255, 255))
+        continue_text_rect = continue_text.get_rect(center=continue_button_rect.center)
+        self.screen.blit(continue_text, continue_text_rect)
+        
+        # 返回主菜单按钮
+        menu_button_rect = pygame.Rect(
+            continue_button_rect.right + button_gap,
+            dialog_y + 180,
+            button_width,
+            button_height
+        )
+        pygame.draw.rect(self.screen, (220, 80, 60), menu_button_rect, border_radius=8)
+        pygame.draw.rect(self.screen, (240, 100, 80), menu_button_rect, 2, border_radius=8)
+        
+        menu_text = button_font.render("返回主菜单", True, (255, 255, 255))
+        menu_text_rect = menu_text.get_rect(center=menu_button_rect.center)
+        self.screen.blit(menu_text, menu_text_rect)
+        
+        # 检测按钮点击
+        mouse_pos = pygame.mouse.get_pos()
+        mouse_pressed = pygame.mouse.get_pressed()
+        
+        # 继续游戏按钮交互
+        if continue_button_rect.collidepoint(mouse_pos):
+            pygame.draw.rect(self.screen, (90, 150, 200), continue_button_rect, 2, border_radius=8)
+            if mouse_pressed[0]:  # 左键点击
+                self.restart_game()
+                return "continue"
+        
+        # 返回主菜单按钮交互
+        if menu_button_rect.collidepoint(mouse_pos):
+            pygame.draw.rect(self.screen, (240, 120, 100), menu_button_rect, 2, border_radius=8)
+            if mouse_pressed[0]:  # 左键点击
+                return "menu"
+        
+        return None
+
+    def restart_game(self):
+        """重新开始游戏"""
+        # 重置玩家状态
+        self.player = PlayerFish()
+        self.enemy_fishes = []
+        self.spawn_initial_enemies()
+        self.game_over = False
+
+    def return_to_main_menu(self):
+        """返回主菜单，跳转到begin_login界面"""
+        # 恢复音乐
+        pygame.mixer.music.unpause()
+        # 恢复鼠标可见
+        pygame.mouse.set_visible(True)
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+        # 导入并运行LoginScreen
+        from core.begin_login import LoginScreen
+        login_screen = LoginScreen()
+        login_screen.run()
+        # 不退出pygame，因为login_screen.run()会处理后续流程
 
     def handle_events(self):
         """处理游戏事件"""
@@ -490,6 +628,26 @@ class Game:
 
             # 事件处理
             running = self.handle_events()
+
+            # 如果游戏结束，显示对话框
+            if self.game_over:
+                # 绘制游戏画面
+                self.draw_all()
+                
+                # 显示游戏结束对话框
+                choice = self.show_game_over_dialog()
+                
+                if choice == "continue":
+                    # 继续游戏，继续主循环
+                    pass
+                elif choice == "menu":
+                    # 返回主菜单
+                    self.return_to_main_menu()
+                    return  # 直接返回，而不是退出pygame
+                    
+                # 刷新屏幕
+                pygame.display.flip()
+                continue
 
             # 逻辑更新
             self.handle_player_movement()
