@@ -1,9 +1,9 @@
 import pygame
 import os
-from PIL import Image, ImageSequence
 import random
+from PIL import Image, ImageSequence
 
-
+# ======================== 全局常量配置 ========================
 # 屏幕配置
 SCREEN_WIDTH = 1000
 SCREEN_HEIGHT = 800
@@ -17,19 +17,24 @@ UI_TEXT_COLOR = (255, 255, 255)
 
 # 玩家鱼配置
 PLAYER_MOVE_SPEED = 5
-PLAYER_FISH_SCALE = (50, 40)
+PLAYER_BASE_SCALE = (50, 40)    # size=1的基础尺寸
+# 【核心修改】增大增长幅度，从(5,4)改为(20,16)，视觉效果更明显
+PLAYER_SCALE_GROWTH = (20, 16)   # 每升1级增加的像素（宽+20，高+16）
+PLAYER_INITIAL_BLOOD = 5        # 初始血量
 
 # 敌对鱼配置
-ENEMY_FISH_SCALE = (50, 40)
-ENEMY_MOVE_SPEED = 2
-MAX_ENEMY_COUNT = 5  # 屏幕中最大敌对鱼数量
-ENEMY_SPAWN_PROBABILITY = 0.05  # 每帧生成新鱼的概率（0~1）
-ENEMY_SPEED_RANGE = (1, 3)  # 敌对鱼速度范围（最小1，最大3）
-ENEMY_SPAWN_Y_MIN = UI_BAR_HEIGHT + 50  # Y轴最小值（避开UI栏）
-ENEMY_SPAWN_Y_MAX = SCREEN_HEIGHT - 50  # Y轴最大值（避开屏幕底部）
+ENEMY_BASE_SCALE = (50, 40)     # size=1的基础尺寸
+ENEMY_SCALE_GROWTH = (20, 16)    # 每升1级增加的像素
+MAX_ENEMY_COUNT = 5             # 屏幕中最大敌对鱼数量
+ENEMY_SPAWN_PROBABILITY = 0.05  # 每帧生成新鱼的概率
+ENEMY_SPEED_RANGE = (1, 4)      # 敌对鱼速度范围（随尺寸增大提速）
+ENEMY_SPAWN_Y_MIN = UI_BAR_HEIGHT + 50  # Y轴最小值
+ENEMY_SPAWN_Y_MAX = SCREEN_HEIGHT - 50  # Y轴最大值
+# 敌方鱼尺寸限制：最大为玩家size+1，最小为1（保证有可吞噬的鱼）
+ENEMY_SIZE_MAX_RATIO = 1        # 敌方鱼最大size = 玩家size + 此值
+ENEMY_SIZE_MIN = 1              # 敌方鱼最小size
 
-
-# 资源路径配置（基于src目录）
+# 资源路径配置
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 BG_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "jpg", "back_ground.jpg")
@@ -37,7 +42,16 @@ BGM_PATH = os.path.join(ASSETS_DIR, "music", "品茗尝清心.ogg")
 PLAYER_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "myFish")
 ENEMY_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "enemyFish")
 
+# ======================== 工具函数 ========================
+def get_fish_scale(size, base_scale, growth_scale):
+    """根据size计算鱼的像素尺寸"""
+    if size < 1:
+        size = 1
+    w = base_scale[0] + (size - 1) * growth_scale[0]
+    h = base_scale[1] + (size - 1) * growth_scale[1]
+    return (w, h)
 
+# ======================== 资源加载工具类 ========================
 class ResourceLoader:
     """资源加载工具类，统一处理图片、GIF、音频的加载及容错"""
 
@@ -48,8 +62,6 @@ class ResourceLoader:
             bg_surf = pygame.image.load(BG_IMAGE_PATH).convert()
             return pygame.transform.scale(bg_surf, (SCREEN_WIDTH, SCREEN_HEIGHT))
         except Exception as e:
-            print(f"背景图加载失败: {e}")
-            # 返回灰色默认背景
             bg_surf = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT))
             bg_surf.fill((200, 200, 200))
             return bg_surf
@@ -62,25 +74,18 @@ class ResourceLoader:
         try:
             with Image.open(gif_path) as im:
                 for frame in ImageSequence.Iterator(im):
-                    # 转换为RGBA格式保留透明
                     frame_rgba = frame.convert("RGBA")
-                    # 转为Pygame Surface
                     frame_data = frame_rgba.tobytes()
                     frame_size = frame_rgba.size
                     pygame_frame = pygame.image.fromstring(frame_data, frame_size, "RGBA").convert_alpha()
-                    # 缩放帧
                     pygame_frame = pygame.transform.scale(pygame_frame, scale_size)
                     frames.append(pygame_frame)
-                    # 获取帧延迟（默认100ms）
                     delay = im.info.get("duration", 100)
                     delays.append(delay)
-            # 单帧时重复4次避免无动画
             if len(frames) == 1:
                 frames *= 4
                 delays *= 4
         except Exception as e:
-            print(f"GIF加载失败 {gif_path}: {e}")
-            # 返回红色半透明默认帧
             fallback_frame = pygame.Surface(scale_size, pygame.SRCALPHA)
             fallback_frame.fill((255, 0, 0, 180))
             frames = [fallback_frame]
@@ -88,22 +93,24 @@ class ResourceLoader:
         return frames, delays
 
     @staticmethod
-    def load_player_fish_gifs():
-        """加载玩家鱼左右方向GIF"""
+    def load_player_fish_gifs(size):
+        """根据玩家size加载对应尺寸的GIF"""
+        target_scale = get_fish_scale(size, PLAYER_BASE_SCALE, PLAYER_SCALE_GROWTH)
         return {
             "left": ResourceLoader.load_gif(
                 os.path.join(PLAYER_GIF_DIR, "myfish_left.gif"),
-                PLAYER_FISH_SCALE
+                target_scale
             ),
             "right": ResourceLoader.load_gif(
                 os.path.join(PLAYER_GIF_DIR, "myfish_right.gif"),
-                PLAYER_FISH_SCALE
+                target_scale
             )
         }
 
     @staticmethod
-    def load_enemy_fish_gifs():
-        """加载所有敌对鱼GIF"""
+    def load_enemy_fish_gifs(size):
+        """根据敌对鱼size加载对应尺寸的GIF"""
+        target_scale = get_fish_scale(size, ENEMY_BASE_SCALE, ENEMY_SCALE_GROWTH)
         enemy_gif_map = {
             "fish1_left": "fish1_l.gif",
             "fish1_right": "fish1_r.gif",
@@ -116,7 +123,7 @@ class ResourceLoader:
         for asset_key, filename in enemy_gif_map.items():
             enemy_assets[asset_key] = ResourceLoader.load_gif(
                 os.path.join(ENEMY_GIF_DIR, filename),
-                ENEMY_FISH_SCALE
+                target_scale
             )
         return enemy_assets
 
@@ -125,12 +132,12 @@ class ResourceLoader:
         """加载并播放BGM"""
         try:
             pygame.mixer.music.load(BGM_PATH)
-            pygame.mixer.music.play(-1)  # 循环播放
-            pygame.mixer.music.set_volume(0.5)  # 统一音量
+            pygame.mixer.music.play(-1)
+            pygame.mixer.music.set_volume(0.5)
         except Exception as e:
-            print(f"BGM加载失败: {e}")
+            pass
 
-
+# ======================== 鱼基类 ========================
 class Fish:
     """鱼的基类，定义通用属性"""
     def __init__(self, size=1):
@@ -140,19 +147,28 @@ class Fish:
         self.x = 0
         self.y = 0
 
+    def get_collision_rect(self):
+        """获取碰撞检测矩形"""
+        return pygame.Rect(
+            self.x - self.width//2,
+            self.y - self.height//2,
+            self.width,
+            self.height
+        )
+
 # ======================== 玩家鱼类 ========================
 class PlayerFish(Fish):
     """玩家操控的鱼"""
-    def __init__(self, fish_assets):
-        super().__init__()
+    def __init__(self):
+        super().__init__(size=1)  # 初始size=1
         # 玩家状态
         self.score = 0
-        self.blood = 5
+        self.blood = PLAYER_INITIAL_BLOOD  # 初始血量
         self.direction = "right"  # 初始方向
         self.move_speed = PLAYER_MOVE_SPEED
 
-        # 动画相关
-        self.assets = fish_assets
+        # 动画相关（加载size=1的帧）
+        self.assets = ResourceLoader.load_player_fish_gifs(self.size)
         self.current_frames, self.current_delays = self.assets[self.direction]
         self.current_frame = 0
         self.frame_timer = 0
@@ -164,6 +180,14 @@ class PlayerFish(Fish):
         # 初始位置（屏幕中央）
         self.x = SCREEN_WIDTH // 2
         self.y = SCREEN_HEIGHT // 2
+
+        # 新增：无敌时间机制
+        self.invincible_timer = 0  # 毫秒
+        self.INVINCIBLE_DURATION = 500  # 500ms无敌
+
+        # 新增：积分阈值升级机制
+        self.level_thresholds = [30, 80, 150, 300, 500]
+        self.next_level_index = 0
 
     def update_frame(self, dt):
         """更新动画帧"""
@@ -183,37 +207,75 @@ class PlayerFish(Fish):
             self.current_frame = 0
             self.frame_timer = 0
 
+    def grow(self):
+        """玩家成长核心逻辑：size+1，更新尺寸和动画"""
+        self.size += 1
+        # 重新加载对应size的动画帧（视觉尺寸变大）
+        self.assets = ResourceLoader.load_player_fish_gifs(self.size)
+        self.current_frames, self.current_delays = self.assets[self.direction]
+        # 更新碰撞/绘制尺寸
+        self.width = self.current_frames[0].get_width()
+        self.height = self.current_frames[0].get_height()
+
+    def check_level_up(self):
+        """根据积分阈值判断是否升级"""
+        while self.next_level_index < len(self.level_thresholds) and self.score >= self.level_thresholds[self.next_level_index]:
+            self.grow()
+            self.next_level_index += 1
+
+    def eat_enemy(self):
+        """吃掉一条敌对鱼，积分+10，并检查升级"""
+        self.score += 10
+        self.check_level_up()
+
+    def lose_blood(self):
+        """扣血逻辑：血量-1，返回是否存活。若处于无敌则不扣血。"""
+        if self.invincible_timer > 0:
+            return True  # 无敌时不扣血
+        self.blood -= 1
+        self.invincible_timer = self.INVINCIBLE_DURATION
+        return self.blood > 0
+
+    def update_invincible(self, dt):
+        """更新无敌计时"""
+        if self.invincible_timer > 0:
+            self.invincible_timer -= dt
+            if self.invincible_timer < 0:
+                self.invincible_timer = 0
+
     def move(self, dx, dy):
         """更新位置并限制边界"""
-        # 更新坐标
         self.x += dx
         self.y += dy
-
         # X轴边界：不超出屏幕左右
         self.x = max(self.width//2, min(SCREEN_WIDTH - self.width//2, self.x))
         # Y轴边界：避开顶部UI栏
         self.y = max(UI_BAR_HEIGHT + self.height//2, min(SCREEN_HEIGHT - self.height//2, self.y))
 
     def draw(self, screen):
-        """绘制玩家鱼"""
+        """绘制玩家鱼，若无敌则闪烁"""
+        # 闪烁效果：无敌时每100ms闪一次
+        if self.invincible_timer > 0:
+            # 计算当前是否显示
+            blink = (self.invincible_timer // 100) % 2 == 0
+            if not blink:
+                return  # 本帧不绘制
         current_frame = self.current_frames[self.current_frame]
         rect = current_frame.get_rect(center=(self.x, self.y))
         screen.blit(current_frame, rect)
 
-
-
 # ======================== 敌对鱼类 ========================
 class EnemyFish(Fish):
     """敌对鱼"""
-    def __init__(self, fish_type, direction, start_x, start_y,speed):
-        super().__init__()
+    def __init__(self, fish_type, direction, start_x, start_y, speed, size):
+        super().__init__(size=size)
         # 敌对鱼属性
         self.fish_type = fish_type
         self.direction = direction
         self.speed = speed
 
-        # 加载对应动画资源
-        enemy_assets = ResourceLoader.load_enemy_fish_gifs()
+        # 加载对应动画资源（根据size）
+        enemy_assets = ResourceLoader.load_enemy_fish_gifs(size)
         self.current_frames, self.current_delays = enemy_assets[f"{fish_type}_{direction}"]
         
         # 动画相关
@@ -262,7 +324,7 @@ class Game:
     def __init__(self):
         # 初始化Pygame
         pygame.init()
-        pygame.mixer.init()  # 音频初始化
+        pygame.mixer.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
         pygame.display.set_caption("游戏")
         self.clock = pygame.time.Clock()
@@ -272,73 +334,86 @@ class Game:
         ResourceLoader.load_bgm()
 
         # 初始化游戏对象
-        self.player = PlayerFish(ResourceLoader.load_player_fish_gifs())
+        self.player = PlayerFish()
         self.enemy_fishes = []
         self.spawn_initial_enemies()
 
     def spawn_initial_enemies(self):
-        """初始生成少量敌对鱼（避免开局满屏）"""
-        initial_count = min(2, MAX_ENEMY_COUNT)
-        for _ in range(initial_count):
+        """初始生成少量敌对鱼，包含比玩家小和大的鱼，提升挑战性"""
+        initial_count = min(3, MAX_ENEMY_COUNT)
+        # 1. 比玩家小
+        self.spawn_random_enemy(force_size=self.player.size - 1 if self.player.size > 1 else 1)
+        # 2. 比玩家大
+        self.spawn_random_enemy(force_size=self.player.size + 1)
+        # 3. 随机
+        for _ in range(initial_count - 2):
             self.spawn_random_enemy()
 
-    def spawn_random_enemy(self):
-        """生成一条随机属性的敌对鱼"""
+    def get_enemy_size_range(self):
+        """根据玩家当前size获取敌方鱼size范围"""
+        min_size = ENEMY_SIZE_MIN
+        max_size = self.player.size + ENEMY_SIZE_MAX_RATIO
+        return (min_size, max_size)
+
+    def spawn_random_enemy(self, force_size=None):
+        """生成一条随机属性的敌对鱼（动态size），可指定size"""
         # 1. 随机选择鱼类型
         fish_type = random.choice(["fish1", "fish2", "fish3"])
         # 2. 随机选择移动方向
         direction = random.choice(["left", "right"])
-        # 3. 根据方向计算初始X位置（屏幕外）
-        if direction == "right":
-            # right方向：从左侧外生成（向左→右移动）
-            start_x = -self._get_enemy_width(fish_type)
+        # 3. 动态获取敌方鱼size范围并随机size
+        min_size, max_size = self.get_enemy_size_range()
+        if force_size is not None:
+            enemy_size = max(min_size, min(max_size, force_size))
         else:
-            # left方向：从右侧外生成（向右→左移动）
-            start_x = SCREEN_WIDTH + self._get_enemy_width(fish_type)
-        # 4. 随机Y位置（合法范围）
+            # 生成时有一定概率比玩家大或小
+            if random.random() < 0.5:
+                # 50%概率比玩家小
+                enemy_size = random.randint(min_size, max(self.player.size - 1, min_size))
+            else:
+                # 50%概率比玩家大
+                enemy_size = random.randint(min(self.player.size + 1, max_size), max_size)
+            # 若范围非法则退回全范围
+            if enemy_size < min_size or enemy_size > max_size:
+                enemy_size = random.randint(min_size, max_size)
+        # 4. 根据size和方向计算初始X位置（屏幕外）
+        enemy_scale = get_fish_scale(enemy_size, ENEMY_BASE_SCALE, ENEMY_SCALE_GROWTH)
+        start_x = -enemy_scale[0] if direction == "right" else SCREEN_WIDTH + enemy_scale[0]
+        # 5. 随机Y位置（合法范围）
         start_y = random.randint(ENEMY_SPAWN_Y_MIN, ENEMY_SPAWN_Y_MAX)
-        # 5. 随机速度（范围内整数）
-        speed = random.randint(*ENEMY_SPEED_RANGE)
+        # 6. 随机速度（尺寸越大，速度略慢）
+        speed = random.randint(*ENEMY_SPEED_RANGE) - (enemy_size - 1) * 0.2
+        speed = max(0.5, speed)  # 最小速度0.5
 
         # 生成敌对鱼并添加到列表
-        new_enemy = EnemyFish(fish_type, direction, start_x, start_y, speed)
+        new_enemy = EnemyFish(fish_type, direction, start_x, start_y, speed, enemy_size)
         self.enemy_fishes.append(new_enemy)
-        print(f"生成新敌对鱼: {fish_type}_{direction}, 速度: {speed}, 位置: ({start_x}, {start_y})")
-
-
-    def spawn_enemy_fishes(self):
-        """生成初始两条敌对鱼（fish1：左→右、右→左）"""
-        # 左→右的fish1
-        enemy1 = EnemyFish(
-            fish_type="fish1",
-            direction="right",
-            start_x=-50,
-            start_y=random.randint(ENEMY_SPAWN_Y_MIN, ENEMY_SPAWN_Y_MAX)
-        )
-        # 右→左的fish1
-        enemy2 = EnemyFish(
-            fish_type="fish1",
-            direction="left",
-            start_x=SCREEN_WIDTH + 50,
-            start_y=random.randint(ENEMY_SPAWN_Y_MIN, ENEMY_SPAWN_Y_MAX)
-        )
-        self.enemy_fishes.extend([enemy1, enemy2])
-
-    def _get_enemy_width(self, fish_type):
-        """获取敌对鱼宽度（用于计算初始X位置）"""
-        # 先加载对应GIF的尺寸（避免重复计算）
-        enemy_assets = ResourceLoader.load_enemy_fish_gifs()
-        frames, _ = enemy_assets[f"{fish_type}_right"]
-        return frames[0].get_width()
 
     def try_spawn_new_enemy(self):
         """尝试生成新鱼（概率控制+数量限制）"""
-        # 1. 检查当前数量是否已达上限
         if len(self.enemy_fishes) >= MAX_ENEMY_COUNT:
             return
-        # 2. 按概率随机生成
         if random.random() < ENEMY_SPAWN_PROBABILITY:
             self.spawn_random_enemy()
+
+    def check_collision(self):
+        """碰撞检测：处理吞噬/扣血/游戏结束逻辑"""
+        player_rect = self.player.get_collision_rect()
+        for enemy in self.enemy_fishes[:]:
+            enemy_rect = enemy.get_collision_rect()
+            if player_rect.colliderect(enemy_rect):
+                if self.player.size > enemy.size:
+                    self.enemy_fishes.remove(enemy)
+                    self.player.eat_enemy()
+                elif self.player.size == enemy.size:
+                    self.enemy_fishes.remove(enemy)
+                    self.player.score += 5
+                    self.player.check_level_up()
+                else:
+                    is_alive = self.player.lose_blood()
+                    if not is_alive:
+                        pygame.quit()
+                        exit()
 
     def handle_events(self):
         """处理游戏事件"""
@@ -349,17 +424,16 @@ class Game:
 
     def update_enemy_fishes(self, dt):
         """更新敌对鱼（动画+移动+清理）"""
-        # 遍历副本避免删除元素出错
         for enemy in self.enemy_fishes[:]:
             enemy.update_frame(dt)
             enemy.move()
-            # 清理屏幕外的鱼
             if enemy.is_out_of_screen():
                 self.enemy_fishes.remove(enemy)
-                print(f"移除屏幕外的敌对鱼: {enemy.fish_type}_{enemy.direction}")
-        
-        # 清理后尝试生成新鱼
         self.try_spawn_new_enemy()
+
+    def update_player_invincible(self, dt):
+        """更新玩家无敌计时"""
+        self.player.update_invincible(dt)
 
     def handle_player_movement(self):
         """处理玩家移动输入"""
@@ -368,7 +442,6 @@ class Game:
         dy = 0
         new_direction = self.player.direction
 
-        # 左右移动
         if keys[pygame.K_LEFT] and not keys[pygame.K_RIGHT]:
             dx = -self.player.move_speed
             new_direction = "left"
@@ -376,28 +449,21 @@ class Game:
             dx = self.player.move_speed
             new_direction = "right"
 
-        # 上下移动
         if keys[pygame.K_UP] and not keys[pygame.K_DOWN]:
             dy = -self.player.move_speed
         elif keys[pygame.K_DOWN] and not keys[pygame.K_UP]:
             dy = self.player.move_speed
 
-        # 切换方向并移动
         self.player.switch_direction(new_direction)
         self.player.move(dx, dy)
 
     def draw_ui(self):
-        """绘制顶部UI栏"""
-        # 绘制UI背景
+        """绘制顶部UI栏（去除尺寸等级显示）"""
         self.screen.fill(UI_BG_COLOR, (0, 0, SCREEN_WIDTH, UI_BAR_HEIGHT))
-
-        # 加载字体（兼容中文）
         try:
             font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], UI_FONT_SIZE)
         except:
             font = pygame.font.Font(None, UI_FONT_SIZE)
-
-        # 绘制玩家信息
         self._draw_text(font, f"玩家1", (100, UI_BAR_HEIGHT//2))
         self._draw_text(font, f"血量: {self.player.blood}", (300, UI_BAR_HEIGHT//2))
         self._draw_text(font, f"总分: {self.player.score}", (500, UI_BAR_HEIGHT//2))
@@ -410,13 +476,9 @@ class Game:
 
     def draw_all(self):
         """绘制所有游戏元素"""
-        # 绘制背景
         self.screen.blit(self.bg_surf, (0, 0))
-        # 绘制UI
         self.draw_ui()
-        # 绘制玩家
         self.player.draw(self.screen)
-        # 绘制敌对鱼
         for enemy in self.enemy_fishes:
             enemy.draw(self.screen)
 
@@ -424,7 +486,7 @@ class Game:
         """游戏主循环"""
         running = True
         while running:
-            dt = self.clock.tick(FPS)  # 每帧耗时（毫秒）
+            dt = self.clock.tick(FPS)
 
             # 事件处理
             running = self.handle_events()
@@ -432,7 +494,9 @@ class Game:
             # 逻辑更新
             self.handle_player_movement()
             self.player.update_frame(dt)
+            self.update_player_invincible(dt)
             self.update_enemy_fishes(dt)
+            self.check_collision()  # 碰撞检测：吞噬/扣血/结束
 
             # 绘制
             self.draw_all()
@@ -440,11 +504,9 @@ class Game:
             # 刷新屏幕
             pygame.display.flip()
 
-        # 退出游戏
         pygame.quit()
 
 # ======================== 主函数 ========================
 if __name__ == "__main__":
     game = Game()
     game.run()
-
