@@ -1,7 +1,7 @@
 import pygame
 import os
 from PIL import Image, ImageSequence
-from constants import *
+from .constants import *
 
 #工具函数和资源加载逻辑
 

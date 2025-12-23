@@ -1,6 +1,6 @@
 import pygame
-from constants import *
-from utils import  ResourceLoader
+from .constants import *
+from .utils import  ResourceLoader
 
 class Fish:
     """鱼的基类，定义通用属性"""

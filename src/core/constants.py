@@ -1,8 +1,12 @@
 import os
+import pygame
 
+pygame.init()
+
+info = pygame.display.Info()
 # ======================== 屏幕配置 ========================
-SCREEN_WIDTH = 1000
-SCREEN_HEIGHT = 800
+SCREEN_WIDTH = info.current_w
+SCREEN_HEIGHT = info.current_h
 FPS = 60
 
 # ======================== UI配置 ========================

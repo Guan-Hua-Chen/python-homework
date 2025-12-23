@@ -1,10 +1,10 @@
 import pygame
 import json
 import os
-from constants import *
+from .constants import *
 import random
-from utils import ResourceLoader, get_fish_scale
-from fish import PlayerFish, EnemyFish
+from .utils import ResourceLoader, get_fish_scale
+from .fish import PlayerFish, EnemyFish
 
 class Game:
     """游戏核心类，负责整体调度"""
@@ -358,5 +358,6 @@ class Game:
 
         pygame.quit()
 
-test = Game()
-test.run()
+if __name__ == '__main__':
+    test = Game()
+    test.run()
