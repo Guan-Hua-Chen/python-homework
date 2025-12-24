@@ -150,8 +150,10 @@ class Game:
                 enemy_area = enemy.get_area()
                 
                 if player1_area > enemy_area:
+                    # 计算吃掉的鱼的大小
+                    eaten_size = enemy.size
                     self.enemy_fishes.remove(enemy)
-                    self.player1.grow()
+                    self.player1.grow(eaten_size)  # 传递被吃鱼的大小
                 else:
                     is_alive = self.player1.lose_blood()
                     if not is_alive:
@@ -178,8 +180,10 @@ class Game:
                     enemy_area = enemy.get_area()
                     
                     if player2_area > enemy_area:
+                        # 计算吃掉的鱼的大小
+                        eaten_size = enemy.size
                         self.enemy_fishes.remove(enemy)
-                        self.player2.grow()
+                        self.player2.grow(eaten_size)  # 传递被吃鱼的大小
                     else:
                         is_alive = self.player2.lose_blood()
                         if not is_alive:

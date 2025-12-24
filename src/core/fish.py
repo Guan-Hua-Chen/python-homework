@@ -74,10 +74,17 @@ class PlayerFish(Fish):
             self.current_frame = 0
             self.frame_timer = 0
 
-    def grow(self):
-        """玩家成长核心逻辑：更新分数，达到阈值时size+1，更新尺寸和动画"""
+    def grow(self, eaten_fish_size=1):
+        """
+        玩家成长核心逻辑：根据吃掉的鱼的大小增加分数，达到阈值时size+1，更新尺寸和动画
+        :param eaten_fish_size: 被吃掉的鱼的大小
+        """
+        # 计算吃掉的鱼提供的分数
+        base_score = max(SCORE_MIN_EARN, eaten_fish_size * SCORE_PER_SIZE_EATEN)
+        earned_score = int(base_score * SCORE_SIZE_MULTIPLIER)
+        
         # 增加分数
-        self.score += 10
+        self.score += earned_score
         
         # 检查是否达到成长阈值
         if self.score >= self.next_growth_score and self.size < PLAYER_MAX_SIZE:
@@ -93,9 +100,10 @@ class PlayerFish(Fish):
             self.move_speed = max(1.0, self.base_move_speed - (self.size - 1) * PLAYER_SPEED_DECREASE_PER_SIZE)
             
             # 更新下次成长需要的分数
-            self.next_growth_score = self.size * PLAYER_GROWTH_SCORE + self.next_growth_score
+            self.next_growth_score = 2 * self.size * PLAYER_GROWTH_SCORE + self.next_growth_score
             
-           
+            
+
     def lose_blood(self):
         """扣血逻辑：血量-1，返回是否存活。若处于无敌则不扣血。"""
         if self.invincible_timer > 0:
@@ -131,6 +139,9 @@ class PlayerFish(Fish):
         current_frame = self.current_frames[self.current_frame]
         rect = current_frame.get_rect(center=(self.x, self.y))
         screen.blit(current_frame, rect)
+
+
+
 
 class EnemyFish(Fish):
     """敌对鱼"""
