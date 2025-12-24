@@ -21,13 +21,13 @@ PLAYER_BASE_SCALE = (50, 40)    # size=1的基础尺寸
 PLAYER_SCALE_GROWTH = (2.5, 2)   # 每升1级增加的像素
 PLAYER_INITIAL_BLOOD = 5        # 初始血量
 PLAYER_SPEED_DECREASE_PER_SIZE = 0.1  # 每级速度减少量
-PLAYER_MAX_SIZE = 20            # 玩家最大尺寸限制
+PLAYER_MAX_SIZE = 25            # 玩家最大尺寸限制
 PLAYER_GROWTH_SCORE = 10        # 每次成长需要的分数
 
 # ======================== 分数奖励配置 ========================
-SCORE_PER_SIZE_EATEN = 5        # 每吃掉1级size的鱼获得的基础分数
+SCORE_PER_SIZE_EATEN = 1        # 每吃掉1级size的鱼获得的基础分数
 SCORE_SIZE_MULTIPLIER = 2       # 分数随被吃鱼size的倍数增长（吃掉size为n的鱼，得分 = n * SCORE_PER_SIZE_EATEN * SCORE_SIZE_MULTIPLIER）
-SCORE_MIN_EARN = 5              # 最小得分（即使吃掉最小的鱼也能获得一定分数）
+SCORE_MIN_EARN = 1              # 最小得分（即使吃掉最小的鱼也能获得一定分数）
 
 # ======================== 敌对鱼配置 ========================
 ENEMY_BASE_SCALE = (25, 20)     # size=1的基础尺寸

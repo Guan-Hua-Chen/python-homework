@@ -80,8 +80,8 @@ class PlayerFish(Fish):
         :param eaten_fish_size: 被吃掉的鱼的大小
         """
         # 计算吃掉的鱼提供的分数
-        base_score = max(SCORE_MIN_EARN, eaten_fish_size * SCORE_PER_SIZE_EATEN)
-        earned_score = int(base_score * SCORE_SIZE_MULTIPLIER)
+        base_score = max(SCORE_MIN_EARN, eaten_fish_size + eaten_fish_size * SCORE_PER_SIZE_EATEN)
+        earned_score = int(eaten_fish_size * SCORE_SIZE_MULTIPLIER + base_score)
         
         # 增加分数
         self.score += earned_score
