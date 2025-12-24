@@ -8,20 +8,40 @@ from .fish import PlayerFish, EnemyFish
 
 class Game:
     """游戏核心类，负责整体调度"""
-    def __init__(self):
+    def __init__(self, mode="single"):
+        """
+        初始化游戏
+        :param mode: 游戏模式，"single"表示单人模式，"double"表示双人模式
+        """
         # 初始化Pygame
         pygame.init()
         pygame.mixer.init()
         self.screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-        pygame.display.set_caption("游戏")
+        pygame.display.set_caption("吞噬鱼游戏" if mode == "single" else "双人吞噬鱼游戏")
         self.clock = pygame.time.Clock()
+
+        try:
+            pygame.key.stop_text_input()
+        except:
+            pass
+
+        # 设置游戏模式
+        self.mode = mode
 
         # 加载资源
         self.bg_surf = ResourceLoader.load_background()
         ResourceLoader.load_bgm()
 
         # 初始化游戏对象
-        self.player = PlayerFish()
+        self.player1 = PlayerFish()
+        
+        # 根据模式初始化玩家2
+        if mode == "double":
+            self.player2 = PlayerFish()  # 新增玩家2
+            # 为玩家2设置不同初始位置
+            self.player2.x = SCREEN_WIDTH - 200  # 右侧
+            self.player2.y = SCREEN_HEIGHT // 2
+        
         self.enemy_fishes = []
         self.spawn_initial_enemies()
 
@@ -32,22 +52,41 @@ class Game:
         
         # 游戏结束状态
         self.game_over = False
+        self.game_over_reason = None  # "player1_dead", "player2_dead", "both_dead"
 
     def spawn_initial_enemies(self):
         """初始生成少量敌对鱼，包含比玩家小和大的鱼，提升挑战性"""
-        initial_count = min(3, MAX_ENEMY_COUNT)
-        # 1. 比玩家小
-        self.spawn_random_enemy(force_size=self.player.size - 1 if self.player.size > 1 else 1)
-        # 2. 比玩家大
-        self.spawn_random_enemy(force_size=self.player.size + 1)
-        # 3. 随机
-        for _ in range(initial_count - 2):
-            self.spawn_random_enemy()
+        if self.mode == "double":
+            initial_count = min(6, MAX_ENEMY_COUNT)  # 双人模式增加敌人数量
+            # 1. 比玩家小
+            self.spawn_random_enemy(force_size=self.player1.size - 1 if self.player1.size > 1 else 1)
+            # 2. 比玩家大
+            self.spawn_random_enemy(force_size=self.player1.size + 1)
+            # 3. 针对玩家2
+            self.spawn_random_enemy(force_size=self.player2.size - 1 if self.player2.size > 1 else 1)
+            self.spawn_random_enemy(force_size=self.player2.size + 1)
+            # 4. 随机
+            for _ in range(initial_count - 4):
+                self.spawn_random_enemy()
+        else:  # 单人模式
+            initial_count = min(3, MAX_ENEMY_COUNT)
+            # 1. 比玩家小
+            self.spawn_random_enemy(force_size=self.player1.size - 1 if self.player1.size > 1 else 1)
+            # 2. 比玩家大
+            self.spawn_random_enemy(force_size=self.player1.size + 1)
+            # 3. 随机
+            for _ in range(initial_count - 2):
+                self.spawn_random_enemy()
 
     def get_enemy_size_range(self):
-        """根据玩家当前size获取敌方鱼size范围"""
+        """根据当前模式获取敌方鱼size范围"""
+        if self.mode == "double":
+            max_player_size = max(self.player1.size, self.player2.size)
+        else:
+            max_player_size = self.player1.size
+            
         min_size = ENEMY_SIZE_MIN
-        max_size = self.player.size + ENEMY_SIZE_MAX_RATIO
+        max_size = max_player_size + ENEMY_SIZE_MAX_RATIO
         return (min_size, max_size)
 
     def spawn_random_enemy(self, force_size=None):
@@ -64,10 +103,18 @@ class Game:
             # 生成时有一定概率比玩家大或小
             if random.random() < 0.5:
                 # 50%概率比玩家小
-                enemy_size = random.randint(min_size, max(self.player.size - 1, min_size))
+                if self.mode == "double":
+                    max_player_size = max(self.player1.size, self.player2.size)
+                else:
+                    max_player_size = self.player1.size
+                enemy_size = random.randint(min_size, max(max_player_size - 1, min_size))
             else:
                 # 50%概率比玩家大
-                enemy_size = random.randint(min(self.player.size + 1, max_size), max_size)
+                if self.mode == "double":
+                    max_player_size = max(self.player1.size, self.player2.size)
+                else:
+                    max_player_size = self.player1.size
+                enemy_size = random.randint(min(max_player_size + 1, max_size), max_size)
             # 若范围非法则退回全范围
             if enemy_size < min_size or enemy_size > max_size:
                 enemy_size = random.randint(min_size, max_size)
@@ -93,26 +140,56 @@ class Game:
 
     def check_collision(self):
         """碰撞检测：改用面积判断大小，处理吞噬/扣血/游戏结束逻辑"""
-        player_rect = self.player.get_collision_rect()
-        # 计算玩家鱼的实际面积
-        player_area = self.player.get_area()
+        # 检查玩家1与敌鱼的碰撞
+        player1_rect = self.player1.get_collision_rect()
+        player1_area = self.player1.get_area()
         
         for enemy in self.enemy_fishes[:]:
             enemy_rect = enemy.get_collision_rect()
-            if player_rect.colliderect(enemy_rect):
-                # 计算敌方鱼的实际面积
+            if player1_rect.colliderect(enemy_rect):
                 enemy_area = enemy.get_area()
                 
-                # 仅当玩家面积严格大于敌方时，才能吞噬
-                if player_area > enemy_area:
+                if player1_area > enemy_area:
                     self.enemy_fishes.remove(enemy)
-                    self.player.grow()
+                    self.player1.grow()
                 else:
-                    # 敌方面积 >= 玩家面积，扣血
-                    is_alive = self.player.lose_blood()
+                    is_alive = self.player1.lose_blood()
                     if not is_alive:
-                        self.save_game_record()  # 新增：保存游玩记录
-                        self.game_over = True  # 设置游戏结束状态
+                        if self.mode == "double":
+                            # 双人模式下检查玩家2状态
+                            if self.player2.blood <= 0:
+                                self.game_over_reason = "both_dead"
+                            else:
+                                self.game_over_reason = "player1_dead"
+                        else:
+                            # 单人模式
+                            self.game_over_reason = "player1_dead"
+                        self.save_game_record()
+                        self.game_over = True
+
+        # 双人模式下检查玩家2与敌鱼的碰撞
+        if self.mode == "double":
+            player2_rect = self.player2.get_collision_rect()
+            player2_area = self.player2.get_area()
+            
+            for enemy in self.enemy_fishes[:]:
+                enemy_rect = enemy.get_collision_rect()
+                if player2_rect.colliderect(enemy_rect):
+                    enemy_area = enemy.get_area()
+                    
+                    if player2_area > enemy_area:
+                        self.enemy_fishes.remove(enemy)
+                        self.player2.grow()
+                    else:
+                        is_alive = self.player2.lose_blood()
+                        if not is_alive:
+                            # 检查玩家1状态
+                            if self.player1.blood <= 0:
+                                self.game_over_reason = "both_dead"
+                            else:
+                                self.game_over_reason = "player2_dead"
+                            self.save_game_record()
+                            self.game_over = True
 
     def save_game_record(self):
         """保存本次游玩记录到json文件（第几次游玩，得分）"""
@@ -124,17 +201,27 @@ class Game:
             records = []
         # 新增本次记录
         play_count = len(records) + 1
-        record = {
-            "play_count": play_count,
-            "score": self.player.score
-        }
+        if self.mode == "double":
+            record = {
+                "play_count": play_count,
+                "score_player1": self.player1.score,
+                "score_player2": self.player2.score,
+                "winner": "player1" if self.player1.score > self.player2.score else "player2",
+                "mode": "double"
+            }
+        else:
+            record = {
+                "play_count": play_count,
+                "score": self.player1.score,
+                "mode": "single"
+            }
         records.append(record)
         # 写回文件
         with open(self.record_file, "w", encoding="utf-8") as f:
             json.dump(records, f, ensure_ascii=False, indent=2)
 
     def show_game_over_dialog(self):
-        """显示游戏结束对话框"""
+        """显示游戏结束对话框（支持双人模式）"""
         # 半透明遮罩
         overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
         overlay.fill((0, 0, 0, 180))  # 半透明黑色
@@ -160,15 +247,43 @@ class Game:
             text_font = pygame.font.Font(None, 24)
             button_font = pygame.font.Font(None, 22)
         
-        title_surf = title_font.render("游戏结束", True, (255, 215, 0))
+        # 根据游戏结束原因显示不同标题
+        if self.game_over_reason == "player1_dead":
+            title_text = "玩家1游戏结束" if self.mode == "double" else "游戏结束"
+        elif self.game_over_reason == "player2_dead":
+            title_text = "玩家2游戏结束"
+        elif self.game_over_reason == "both_dead":
+            title_text = "游戏结束"
+        else:
+            title_text = "游戏结束"
+            
+        title_surf = title_font.render(title_text, True, (255, 215, 0))
         title_rect = title_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 50))
         self.screen.blit(title_surf, title_rect)
         
-        # 显示得分
-        score_text = f"最终得分: {self.player.score}"
+        # 显示得分信息
+        if self.mode == "double":
+            score_text = f"玩家1得分: {self.player1.score} | 玩家2得分: {self.player2.score}"
+        else:
+            score_text = f"最终得分: {self.player1.score}"
+        
         score_surf = text_font.render(score_text, True, (220, 220, 220))
         score_rect = score_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 100))
         self.screen.blit(score_surf, score_rect)
+        
+        # 显示游戏结束原因
+        if self.game_over_reason == "player1_dead":
+            reason_text = "玩家1被吃掉了"
+        elif self.game_over_reason == "player2_dead":
+            reason_text = "玩家2被吃掉了"
+        elif self.game_over_reason == "both_dead":
+            reason_text = "两个玩家都被吃掉了"
+        else:
+            reason_text = "游戏结束"
+        
+        reason_surf = text_font.render(reason_text, True, (220, 220, 220))
+        reason_rect = reason_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 130))
+        self.screen.blit(reason_surf, reason_rect)
         
         # 按钮区域
         button_width = 120
@@ -225,10 +340,18 @@ class Game:
     def restart_game(self):
         """重新开始游戏"""
         # 重置玩家状态
-        self.player = PlayerFish()
+        self.player1 = PlayerFish()
+        
+        if self.mode == "double":
+            self.player2 = PlayerFish()
+            # 为玩家2设置不同初始位置
+            self.player2.x = SCREEN_WIDTH - 200
+            self.player2.y = SCREEN_HEIGHT // 2
+        
         self.enemy_fishes = []
         self.spawn_initial_enemies()
         self.game_over = False
+        self.game_over_reason = None
 
     def return_to_main_menu(self):
         """返回主菜单，跳转到begin_login界面"""
@@ -265,40 +388,66 @@ class Game:
 
     def update_player_invincible(self, dt):
         """更新玩家无敌计时"""
-        self.player.update_invincible(dt)
+        self.player1.update_invincible(dt)
+        if self.mode == "double":
+            self.player2.update_invincible(dt)
 
     def handle_player_movement(self):
-        """处理玩家移动输入"""
         keys = pygame.key.get_pressed()
-        dx = 0
-        dy = 0
-        new_direction = self.player.direction
+        
+        # 处理玩家1（方向键） - 单人和双人模式都需要
+        p1_dx, p1_dy = 0, 0
+        p1_direction = self.player1.direction
 
-        if keys[pygame.K_LEFT] and not keys[pygame.K_RIGHT]:
-            dx = -self.player.move_speed
-            new_direction = "left"
-        elif keys[pygame.K_RIGHT] and not keys[pygame.K_LEFT]:
-            dx = self.player.move_speed
-            new_direction = "right"
+        if keys[pygame.K_LEFT]:
+            p1_dx -= self.player1.move_speed
+            p1_direction = "left"
+        if keys[pygame.K_RIGHT]:
+            p1_dx += self.player1.move_speed
+            p1_direction = "right"
+        if keys[pygame.K_UP]:
+            p1_dy -= self.player1.move_speed
+        if keys[pygame.K_DOWN]:
+            p1_dy += self.player1.move_speed
 
-        if keys[pygame.K_UP] and not keys[pygame.K_DOWN]:
-            dy = -self.player.move_speed
-        elif keys[pygame.K_DOWN] and not keys[pygame.K_UP]:
-            dy = self.player.move_speed
+        if p1_dx != 0 or p1_dy != 0:
+            self.player1.switch_direction(p1_direction)
+        self.player1.move(p1_dx, p1_dy)
 
-        self.player.switch_direction(new_direction)
-        self.player.move(dx, dy)
+        # 双人模式下处理玩家2（WASD）
+        if self.mode == "double":
+            p2_dx, p2_dy = 0, 0
+            p2_direction = self.player2.direction
+
+            if keys[pygame.K_a]:
+                p2_dx -= self.player2.move_speed
+                p2_direction = "left"
+            if keys[pygame.K_d]:
+                p2_dx += self.player2.move_speed
+                p2_direction = "right"
+            if keys[pygame.K_w]:
+                p2_dy -= self.player2.move_speed
+            if keys[pygame.K_s]:
+                p2_dy += self.player2.move_speed
+
+            if p2_dx != 0 or p2_dy != 0:
+                self.player2.switch_direction(p2_direction)
+            self.player2.move(p2_dx, p2_dy)
 
     def draw_ui(self):
-        """绘制顶部UI栏（去除尺寸等级显示）"""
+        """绘制顶部UI栏（支持双人模式）"""
         self.screen.fill(UI_BG_COLOR, (0, 0, SCREEN_WIDTH, UI_BAR_HEIGHT))
         try:
             font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], UI_FONT_SIZE)
         except:
             font = pygame.font.Font(None, UI_FONT_SIZE)
-        self._draw_text(font, f"玩家1", (100, UI_BAR_HEIGHT//2))
-        self._draw_text(font, f"血量: {self.player.blood}", (300, UI_BAR_HEIGHT//2))
-        self._draw_text(font, f"总分: {self.player.score}", (500, UI_BAR_HEIGHT//2))
+        
+        # 绘制玩家1信息
+        self._draw_text(font, f"玩家1 - 血量: {self.player1.blood} - 分数: {self.player1.score}", (150, UI_BAR_HEIGHT//2))
+        
+        # 双人模式下绘制玩家2信息
+        if self.mode == "double":
+            self._draw_text(font, f"玩家2 - 血量: {self.player2.blood} - 分数: {self.player2.score}", (SCREEN_WIDTH - 150, UI_BAR_HEIGHT//2))
 
     def _draw_text(self, font, text, pos):
         """辅助方法：绘制居中文字"""
@@ -310,7 +459,9 @@ class Game:
         """绘制所有游戏元素"""
         self.screen.blit(self.bg_surf, (0, 0))
         self.draw_ui()
-        self.player.draw(self.screen)
+        self.player1.draw(self.screen)
+        if self.mode == "double":
+            self.player2.draw(self.screen)
         for enemy in self.enemy_fishes:
             enemy.draw(self.screen)
 
@@ -345,7 +496,9 @@ class Game:
 
             # 逻辑更新
             self.handle_player_movement()
-            self.player.update_frame(dt)
+            self.player1.update_frame(dt)
+            if self.mode == "double":
+                self.player2.update_frame(dt)
             self.update_player_invincible(dt)
             self.update_enemy_fishes(dt)
             self.check_collision()  # 碰撞检测：吞噬/扣血/结束
@@ -358,6 +511,23 @@ class Game:
 
         pygame.quit()
 
-if __name__ == '__main__':
-    test = Game()
-    test.run()
+# 便捷函数：启动单人模式
+def run_single_player():
+    """启动单人模式"""
+    game = Game(mode="single")
+    game.run()
+
+# 便捷函数：启动双人模式
+def run_double_player():
+    """启动双人模式"""
+    game = Game(mode="double")
+    game.run()
+
+# if __name__ == '__main__':
+#     # 可以通过命令行参数选择模式，或者直接指定
+#     import sys
+#     if len(sys.argv) > 1 and sys.argv[1] == "double":
+#         test = Game(mode="double")
+#     else:
+#         test = Game(mode="single")
+#     test.run()

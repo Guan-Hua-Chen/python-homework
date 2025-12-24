@@ -123,7 +123,8 @@ class LoginScreen:
                         loading = LoadingScreen(self.screen, self.WINDOW_SIZE)
                         loading.show_progress_bar()
                         # 加载并且运行游戏窗口
-                        play_game = Game()
+
+                        play_game = Game(mode = "double")
                         play_game.run()
 
                         pygame.quit()
