@@ -564,27 +564,83 @@ class Game:
             self.player2.move(p2_dx, p2_dy)
 
     def draw_ui(self):
-        """绘制顶部UI栏（支持双人模式）"""
-        self.screen.fill(UI_BG_COLOR, (0, 0, SCREEN_WIDTH, UI_BAR_HEIGHT))
+        """绘制顶部UI栏（支持双人模式）- 美化版"""
+        # 绘制渐变背景
+        for y in range(UI_BAR_HEIGHT):
+            # 创建从深蓝色到浅蓝色的渐变效果
+            color_value = min(100 + y * 2, 200)
+            pygame.draw.line(self.screen, (0, color_value//2, color_value), (0, y), (SCREEN_WIDTH, y))
+        
+        # 绘制半透明覆盖层
+        ui_surface = pygame.Surface((SCREEN_WIDTH, UI_BAR_HEIGHT), pygame.SRCALPHA)
+        ui_surface.fill((0, 30, 60, 180))
+        self.screen.blit(ui_surface, (0, 0))
+        
+        # 添加分隔线
+        pygame.draw.line(self.screen, (100, 180, 255), (0, UI_BAR_HEIGHT-1), (SCREEN_WIDTH, UI_BAR_HEIGHT-1), 2)
+        
         try:
-            font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], UI_FONT_SIZE)
+            title_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 28, bold=True)
+            font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 22)
         except:
-            font = pygame.font.Font(None, UI_FONT_SIZE)
+            title_font = pygame.font.Font(None, 28)
+            font = pygame.font.Font(None, 22)
         
-        # 绘制玩家1信息
-        player1_info = f"玩家1 - 血量: {self.player1.blood} - 分数: {self.player1.score} - 尺寸: {self.player1.size}"
-        self._draw_text(font, player1_info, (200, UI_BAR_HEIGHT//2))
+        # 绘制游戏标题
+        title_text = "吞噬鱼游戏" if self.mode == "single" else "双人吞噬鱼游戏"
+        title_surf = title_font.render(title_text, True, (255, 215, 0))
+        self.screen.blit(title_surf, (20, 10))
         
-        # 双人模式下绘制玩家2信息
+        # 绘制玩家1信息面板
+        player1_bg = pygame.Rect(20, 50, SCREEN_WIDTH//2 - 30, 80)
         if self.mode == "double":
-            player2_info = f"玩家2 - 血量: {self.player2.blood} - 分数: {self.player2.score} - 尺寸: {self.player2.size}"
-            self._draw_text(font, player2_info, (SCREEN_WIDTH - 200, UI_BAR_HEIGHT//2))
-
-    def _draw_text(self, font, text, pos):
-        """辅助方法：绘制居中文字"""
-        text_surf = font.render(text, True, UI_TEXT_COLOR)
-        text_rect = text_surf.get_rect(center=pos)
-        self.screen.blit(text_surf, text_rect)
+            player1_bg.width = SCREEN_WIDTH//2 - 40
+        pygame.draw.rect(self.screen, (30, 60, 100, 200), player1_bg, border_radius=10)
+        pygame.draw.rect(self.screen, (70, 130, 180), player1_bg, 2, border_radius=10)
+        
+        # 玩家1血量条
+        blood_bar_width = 100
+        blood_bar_height = 12
+        blood_ratio = self.player1.blood / PLAYER_INITIAL_BLOOD
+        blood_bar_bg = pygame.Rect(30, 95, blood_bar_width, blood_bar_height)
+        pygame.draw.rect(self.screen, (100, 0, 0), blood_bar_bg)
+        blood_bar_fill = pygame.Rect(30, 95, int(blood_bar_width * blood_ratio), blood_bar_height)
+        blood_color = (0, 200, 0) if blood_ratio > 0.6 else (255, 165, 0) if blood_ratio > 0.3 else (200, 0, 0)
+        pygame.draw.rect(self.screen, blood_color, blood_bar_fill)
+        
+        # 玩家1信息文字
+        player1_info1 = f"玩家1 血量: {self.player1.blood}/{PLAYER_INITIAL_BLOOD}"
+        player1_info2 = f"分数: {self.player1.score}  等级: {self.player1.size}"
+        player1_text1 = font.render(player1_info1, True, (220, 220, 255))
+        player1_text2 = font.render(player1_info2, True, (200, 230, 255))
+        self.screen.blit(player1_text1, (30, 55))
+        self.screen.blit(player1_text2, (30, 75))
+        
+        # 双人模式下绘制玩家2信息面板
+        if self.mode == "double":
+            player2_bg = pygame.Rect(SCREEN_WIDTH//2 + 10, 50, SCREEN_WIDTH//2 - 30, 80)
+            pygame.draw.rect(self.screen, (60, 30, 100, 200), player2_bg, border_radius=10)
+            pygame.draw.rect(self.screen, (180, 70, 130), player2_bg, 2, border_radius=10)
+            
+            # 玩家2血量条
+            blood_ratio = self.player2.blood / PLAYER_INITIAL_BLOOD
+            blood_bar_bg = pygame.Rect(SCREEN_WIDTH//2 + 20, 95, blood_bar_width, blood_bar_height)
+            pygame.draw.rect(self.screen, (100, 0, 0), blood_bar_bg)
+            blood_bar_fill = pygame.Rect(SCREEN_WIDTH//2 + 20, 95, int(blood_bar_width * blood_ratio), blood_bar_height)
+            blood_color = (0, 200, 0) if blood_ratio > 0.6 else (255, 165, 0) if blood_ratio > 0.3 else (200, 0, 0)
+            pygame.draw.rect(self.screen, blood_color, blood_bar_fill)
+            
+            # 玩家2信息文字
+            player2_info1 = f"玩家2 血量: {self.player2.blood}/{PLAYER_INITIAL_BLOOD}"
+            player2_info2 = f"分数: {self.player2.score}  等级: {self.player2.size}"
+            player2_text1 = font.render(player2_info1, True, (220, 220, 255))
+            player2_text2 = font.render(player2_info2, True, (200, 230, 255))
+            self.screen.blit(player2_text1, (SCREEN_WIDTH//2 + 20, 55))
+            self.screen.blit(player2_text2, (SCREEN_WIDTH//2 + 20, 75))
+        else:
+            # 单人模式显示游戏提示
+            hint_text = font.render("使用方向键移动", True, (200, 230, 255))
+            self.screen.blit(hint_text, (SCREEN_WIDTH - 200, 70))
 
     def draw_all(self):
         """绘制所有游戏元素"""

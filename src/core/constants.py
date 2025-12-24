@@ -45,7 +45,7 @@ ENEMY_SPEED_DECREASE_PER_SIZE = 0.05  # 敌鱼每级速度减少量
 # ======================== 资源路径配置 ========================
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-BG_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "jpg", "back_ground.jpg")
+BG_IMAGE_PATH = os.path.join(ASSETS_DIR, "images", "png", "Genshin_back.png")
 BGM_PATH = os.path.join(ASSETS_DIR, "music", "品茗尝清心.ogg")
 PLAYER_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "myFish")
 ENEMY_GIF_DIR = os.path.join(ASSETS_DIR, "images", "gif", "enemyFish")
