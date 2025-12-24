@@ -48,7 +48,11 @@ class Game:
         # 新增：游玩记录文件路径，保存到src/record/game_record.json
         record_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "record")
         os.makedirs(record_dir, exist_ok=True)
-        self.record_file = os.path.join(record_dir, "game_record.json")
+        # 根据模式选择不同的记录文件
+        if mode == "double":
+            self.record_file = os.path.join(record_dir, "game_record_double.json")
+        else:
+            self.record_file = os.path.join(record_dir, "game_record_single.json")
         
         # 游戏结束状态
         self.game_over = False

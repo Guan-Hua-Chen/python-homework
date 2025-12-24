@@ -36,7 +36,8 @@ class HistoryLog:
         # 记录文件路径
         self.BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.RECORD_DIR = os.path.join(self.BASE_DIR, "record")
-        self.RECORD_FILE = os.path.join(self.RECORD_DIR, "game_record.json")
+        self.RECORD_FILE_SINGLE = os.path.join(self.RECORD_DIR, "game_record_single.json")
+        self.RECORD_FILE_DOUBLE = os.path.join(self.RECORD_DIR, "game_record_double.json")
         
         # 确保record文件夹存在
         os.makedirs(self.RECORD_DIR, exist_ok=True)
@@ -53,16 +54,35 @@ class HistoryLog:
 
     def load_game_records(self):
         # 从JSON文件加载游戏记录
+        all_records = []
+        
+        # 加载单人模式记录
+        single_records = self._load_records_from_file(self.RECORD_FILE_SINGLE, "单人模式")
+        all_records.extend(single_records)
+        
+        # 加载双人模式记录
+        double_records = self._load_records_from_file(self.RECORD_FILE_DOUBLE, "双人模式")
+        all_records.extend(double_records)
+        
+        # 按游玩次数排序
+        all_records.sort(key=lambda x: x['play_count'])
+        return all_records
+
+    def _load_records_from_file(self, file_path, mode):
+        # 从单个文件加载记录
         try:
-            with open(self.RECORD_FILE, 'r', encoding='utf-8') as f:
+            with open(file_path, 'r', encoding='utf-8') as f:
                 records = json.load(f)
             # 确保加载的是列表，且包含必要字段
             if isinstance(records, list):
                 # 过滤无效记录（缺少play_count或score的记录）
                 valid_records = []
                 for record in records:
-                    if isinstance(record, dict) and "play_count" in record and "score" in record:
-                        valid_records.append(record)
+                    if isinstance(record, dict) and "play_count" in record:
+                        # 添加模式信息
+                        record_with_mode = record.copy()
+                        record_with_mode['mode'] = mode
+                        valid_records.append(record_with_mode)
                 return valid_records
             else:
                 return []
@@ -71,7 +91,7 @@ class HistoryLog:
             return []
         except json.JSONDecodeError:
             # 如果文件格式错误，返回空列表
-            print(f"警告：{self.RECORD_FILE} 文件格式错误，已重置记录")
+            print(f"警告：{file_path} 文件格式错误，已重置记录")
             return []
         except Exception as e:
             # 捕获其他异常，避免程序崩溃
@@ -104,15 +124,17 @@ class HistoryLog:
         header_y = 140
         pygame.draw.rect(self.screen, self.HIGHLIGHT_COLOR, (50, header_y - 25, self.WINDOW_SIZE[0] - 100, 30))
         play_count_text = self.header_font.render("游玩次数", True, self.TEXT_COLOR)
+        mode_text = self.header_font.render("模式", True, self.TEXT_COLOR)
         score_text = self.header_font.render("得分", True, self.TEXT_COLOR)
         self.screen.blit(play_count_text, (100, header_y - 20))
+        self.screen.blit(mode_text, (self.WINDOW_SIZE[0] // 2, header_y - 20))
         self.screen.blit(score_text, (self.WINDOW_SIZE[0] - 150, header_y - 20))
 
         # 绘制记录列表（限制显示行数，避免超出窗口）
         start_y = header_y + 20
         row_height = 40
         max_rows = (self.WINDOW_SIZE[1] - start_y) // row_height  # 计算可显示的最大行数
-        for i, record in enumerate(self.game_records[:max_rows]):
+        for i, record in enumerate(self.game_records[-max_rows:]):  # 显示最新的记录
             y_pos = start_y + i * row_height
             
             # 绘制行背景（交替颜色）
@@ -123,9 +145,23 @@ class HistoryLog:
             play_count_surface = self.content_font.render(f"{record['play_count']}", True, self.TEXT_COLOR)
             self.screen.blit(play_count_surface, (100, y_pos + 10))
             
-            # 得分
-            score_surface = self.content_font.render(f"{record['score']}", True, self.TEXT_COLOR)
-            self.screen.blit(score_surface, (self.WINDOW_SIZE[0] - 150, y_pos + 10))
+            # 模式
+            mode_surface = self.content_font.render(f"{record['mode']}", True, self.TEXT_COLOR)
+            self.screen.blit(mode_surface, (self.WINDOW_SIZE[0] // 2, y_pos + 10))
+            
+            # 得分 - 根据模式显示不同内容
+            if record['mode'] == '单人模式':
+                score_text = f"{record.get('score', 0)}"
+            else:  # 双人模式
+                score_text = f"P1:{record.get('score_player1', 0)} P2:{record.get('score_player2', 0)}"
+            # 调整双人模式分数显示位置，防止超出窗口
+            if record['mode'] == '双人模式':
+                score_surface = self.content_font.render(score_text, True, self.TEXT_COLOR)
+                # 将双人模式的分数显示位置向左调整
+                self.screen.blit(score_surface, (self.WINDOW_SIZE[0] - 200, y_pos + 10))
+            else:
+                score_surface = self.content_font.render(score_text, True, self.TEXT_COLOR)
+                self.screen.blit(score_surface, (self.WINDOW_SIZE[0] - 150, y_pos + 10))
 
     def _return_to_login(self):
         # 返回登录界面的逻辑

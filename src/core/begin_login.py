@@ -86,7 +86,6 @@ class LoginScreen:
         self.rect_history_color = (100, 121, 164)
         self.rect_history_pos = (700, 500, 200, 50)
 
-
     def run(self):
         hovered_last = False
         clock = pygame.time.Clock()
@@ -111,22 +110,8 @@ class LoginScreen:
 
                     # 当鼠标触碰到"开始游戏"或"历史记录"时变成可点击状态
                     if rect1.collidepoint(mouse_pos):
-                        self.click_sound.play()
-                        # 恢复系统鼠标可见
-                        pygame.mouse.set_visible(True)
-                        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
-                        # 暂停主BGM
-                        pygame.mixer.music.pause()
-                        # 加载并且运行过渡动画窗口
-                        loading = LoadingScreen(self.screen, self.WINDOW_SIZE)
-                        loading.show_progress_bar()
-                        # 加载并且运行游戏窗口
-
-                        play_game = Game(mode="single")
-                        play_game.run()
-
-                        pygame.quit()
-                        sys.exit()
+                        # 显示模式选择界面
+                        self.show_mode_selection()
                     # 点击历史记录按钮
                     elif rect2.collidepoint(mouse_pos):
                         # 恢复系统鼠标可见
@@ -226,3 +211,104 @@ class LoginScreen:
 
             hovered_last = hovered_now
             clock.tick(60) # 控制主帧率
+            
+    def show_mode_selection(self):
+        # 显示模式选择界面
+        clock = pygame.time.Clock()
+        mode_selected = None
+        
+        # 模式按钮位置
+        single_rect = pygame.Rect(300, 350, 150, 60)
+        double_rect = pygame.Rect(550, 350, 150, 60)
+        back_rect = pygame.Rect(425, 450, 150, 60)
+        
+        while mode_selected is None:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    pygame.quit()
+                    sys.exit()
+                elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+                    mouse_pos = pygame.mouse.get_pos()
+                    if single_rect.collidepoint(mouse_pos):
+                        self.click_sound.play()  # 播放点击音效
+                        mode_selected = "single"
+                    elif double_rect.collidepoint(mouse_pos):
+                        self.click_sound.play()  # 播放点击音效
+                        mode_selected = "double"
+                    elif back_rect.collidepoint(mouse_pos):
+                        return  # 返回到主菜单，不开始游戏
+
+            # 绘制背景
+            if self.has_frame_animation:
+                self.frame_animation.update()
+                self.frame_animation.draw(self.screen)
+            else:
+                self.screen.blit(self.bg_img, (0, 0))
+
+            # 原神图标
+            icon_rect = self.genshin_icon.get_rect()
+            icon_rect.midtop = (self.WINDOW_SIZE[0] // 2, 0)
+            self.screen.blit(self.genshin_icon, icon_rect)
+
+            # 模式选择标题
+            title_font = pygame.font.SysFont("SimHei", 40)
+            title_surface = title_font.render("选择游戏模式", True, (255, 255, 255))
+            title_rect = title_surface.get_rect(center=(self.WINDOW_SIZE[0] // 2, 250))
+            self.screen.blit(title_surface, title_rect)
+
+            # 单人模式按钮
+            pygame.draw.rect(self.screen, (100, 121, 164), single_rect, 0, border_radius=10)
+            mouse_pos = pygame.mouse.get_pos()
+            if single_rect.collidepoint(mouse_pos):
+                pygame.draw.rect(self.screen, (120, 141, 184), single_rect, 0, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, (100, 121, 164), single_rect, 0, border_radius=10)
+            
+            font = pygame.font.SysFont("SimHei", 24)
+            text_surface = font.render("单人模式", True, (255, 255, 255))
+            text_rect = text_surface.get_rect(center=single_rect.center)
+            self.screen.blit(text_surface, text_rect)
+
+            # 双人模式按钮
+            pygame.draw.rect(self.screen, (100, 121, 164), double_rect, 0, border_radius=10)
+            if double_rect.collidepoint(mouse_pos):
+                pygame.draw.rect(self.screen, (120, 141, 184), double_rect, 0, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, (100, 121, 164), double_rect, 0, border_radius=10)
+            
+            text_surface = font.render("双人模式", True, (255, 255, 255))
+            text_rect = text_surface.get_rect(center=double_rect.center)
+            self.screen.blit(text_surface, text_rect)
+
+            # 返回按钮
+            pygame.draw.rect(self.screen, (220, 80, 60), back_rect, 0, border_radius=10)
+            if back_rect.collidepoint(mouse_pos):
+                pygame.draw.rect(self.screen, (240, 100, 80), back_rect, 0, border_radius=10)
+            else:
+                pygame.draw.rect(self.screen, (220, 80, 60), back_rect, 0, border_radius=10)
+            
+            text_surface = font.render("返回", True, (255, 255, 255))
+            text_rect = text_surface.get_rect(center=back_rect.center)
+            self.screen.blit(text_surface, text_rect)
+
+            # 绘制自定义鼠标（保持鼠标可见）
+            if self.cursor_img is not None:
+                x, y = pygame.mouse.get_pos()
+                self.screen.blit(self.cursor_img, (x, y))
+
+            pygame.display.flip()
+            clock.tick(60)
+
+        # 如果选择了模式，开始游戏
+        if mode_selected:
+            # 恢复系统鼠标可见
+            pygame.mouse.set_visible(True)
+            pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+            # 暂停主BGM
+            pygame.mixer.music.pause()
+            # 加载并且运行过渡动画窗口
+            loading = LoadingScreen(self.screen, self.WINDOW_SIZE)
+            loading.show_progress_bar()
+            # 加载并且运行游戏窗口
+            play_game = Game(mode=mode_selected)
+            play_game.run()
