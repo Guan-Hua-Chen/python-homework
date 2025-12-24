@@ -6,6 +6,10 @@ import random
 from .utils import ResourceLoader, get_fish_scale
 from .fish import PlayerFish, EnemyFish
 
+# 将导入移到函数内部
+# 先定义全局变量，避免导入时报错
+LoginScreen = None
+
 class Game:
     """游戏核心类，负责整体调度"""
     def __init__(self, mode="single"):
@@ -39,7 +43,7 @@ class Game:
         if mode == "double":
             self.player2 = PlayerFish()  # 新增玩家2
             # 为玩家2设置不同初始位置
-            self.player2.x = SCREEN_WIDTH - 200  # 右侧
+            self.player2.x = self.player1.x + 100  # 右侧
             self.player2.y = SCREEN_HEIGHT // 2
         
         self.enemy_fishes = []
@@ -384,6 +388,122 @@ class Game:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    return self.show_quit_dialog()  # 显示退出确认对话框
+        return True
+
+    def show_quit_dialog(self):
+        # 显示退出游戏确认对话框
+        # 半透明遮罩
+        overlay = pygame.Surface((SCREEN_WIDTH, SCREEN_HEIGHT), pygame.SRCALPHA)
+        overlay.fill((0, 0, 0, 180))  # 半透明黑色
+        self.screen.blit(overlay, (0, 0))
+
+        # 对话框主体
+        dialog_width = 400
+        dialog_height = 200
+        dialog_x = (SCREEN_WIDTH - dialog_width) // 2
+        dialog_y = (SCREEN_HEIGHT - dialog_height) // 2
+        
+        # 绘制对话框背景
+        pygame.draw.rect(self.screen, (30, 30, 40), (dialog_x, dialog_y, dialog_width, dialog_height), border_radius=15)
+        pygame.draw.rect(self.screen, (70, 130, 180), (dialog_x, dialog_y, dialog_width, dialog_height), 3, border_radius=15)
+        
+        # 绘制标题
+        try:
+            title_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 32)
+            text_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 24)
+            button_font = pygame.font.SysFont(["SimHei", "Microsoft YaHei", "Arial"], 22)
+        except:
+            title_font = pygame.font.Font(None, 32)
+            text_font = pygame.font.Font(None, 24)
+            button_font = pygame.font.Font(None, 22)
+        
+        title_text = "确认退出"
+        title_surf = title_font.render(title_text, True, (255, 215, 0))
+        title_rect = title_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 50))
+        self.screen.blit(title_surf, title_rect)
+        
+        # 显示提示信息
+        prompt_text = "您确定要退出游戏吗？"
+        prompt_surf = text_font.render(prompt_text, True, (220, 220, 220))
+        prompt_rect = prompt_surf.get_rect(center=(SCREEN_WIDTH // 2, dialog_y + 100))
+        self.screen.blit(prompt_surf, prompt_rect)
+        
+        # 按钮区域
+        button_width = 100
+        button_height = 40
+        button_gap = 50
+        
+        # 确认退出按钮
+        quit_button_rect = pygame.Rect(
+            dialog_x + (dialog_width - button_width * 2 - button_gap) // 2,
+            dialog_y + 140,
+            button_width,
+            button_height
+        )
+        pygame.draw.rect(self.screen, (220, 80, 60), quit_button_rect, border_radius=8)
+        pygame.draw.rect(self.screen, (240, 100, 80), quit_button_rect, 2, border_radius=8)
+        
+        quit_text = button_font.render("确认退出", True, (255, 255, 255))
+        quit_text_rect = quit_text.get_rect(center=quit_button_rect.center)
+        self.screen.blit(quit_text, quit_text_rect)
+        
+        # 取消按钮
+        cancel_button_rect = pygame.Rect(
+            quit_button_rect.right + button_gap,
+            dialog_y + 140,
+            button_width,
+            button_height
+        )
+        pygame.draw.rect(self.screen, (70, 130, 180), cancel_button_rect, border_radius=8)
+        pygame.draw.rect(self.screen, (100, 160, 210), cancel_button_rect, 2, border_radius=8)
+        
+        cancel_text = button_font.render("取消", True, (255, 255, 255))
+        cancel_text_rect = cancel_text.get_rect(center=cancel_button_rect.center)
+        self.screen.blit(cancel_text, cancel_text_rect)
+        
+        # 检测按钮点击
+        mouse_pos = pygame.mouse.get_pos()
+        mouse_pressed = pygame.mouse.get_pressed()
+        
+        # 确认退出按钮交互
+        if quit_button_rect.collidepoint(mouse_pos):
+            pygame.draw.rect(self.screen, (240, 120, 100), quit_button_rect, 2, border_radius=8)
+            if mouse_pressed[0]:  # 左键点击
+                self.return_to_main_menu()
+                return False  # 返回False表示退出游戏循环
+        
+        # 取消按钮交互
+        if cancel_button_rect.collidepoint(mouse_pos):
+            pygame.draw.rect(self.screen, (90, 150, 200), cancel_button_rect, 2, border_radius=8)
+            if mouse_pressed[0]:  # 左键点击
+                return True  # 返回True表示继续游戏循环
+        
+        # 刷新屏幕显示对话框
+        pygame.display.flip()
+        
+        # 等待用户选择
+        while True:
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    return False
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_ESCAPE:  # ESC键也可以取消退出确认
+                        return True
+                elif event.type == pygame.MOUSEBUTTONDOWN:
+                    mouse_pos = pygame.mouse.get_pos()
+                    mouse_pressed = pygame.mouse.get_pressed()
+                    
+                    # 确认退出按钮
+                    if quit_button_rect.collidepoint(mouse_pos) and mouse_pressed[0]:
+                        self.return_to_main_menu()
+                        return False
+                    # 取消按钮
+                    elif cancel_button_rect.collidepoint(mouse_pos) and mouse_pressed[0]:
+                        return True
+
         return True
 
     def update_enemy_fishes(self, dt):
@@ -453,12 +573,12 @@ class Game:
         
         # 绘制玩家1信息
         player1_info = f"玩家1 - 血量: {self.player1.blood} - 分数: {self.player1.score} - 尺寸: {self.player1.size}"
-        self._draw_text(font, player1_info, (150, UI_BAR_HEIGHT//2))
+        self._draw_text(font, player1_info, (200, UI_BAR_HEIGHT//2))
         
         # 双人模式下绘制玩家2信息
         if self.mode == "double":
             player2_info = f"玩家2 - 血量: {self.player2.blood} - 分数: {self.player2.score} - 尺寸: {self.player2.size}"
-            self._draw_text(font, player2_info, (SCREEN_WIDTH - 150, UI_BAR_HEIGHT//2))
+            self._draw_text(font, player2_info, (SCREEN_WIDTH - 200, UI_BAR_HEIGHT//2))
 
     def _draw_text(self, font, text, pos):
         """辅助方法：绘制居中文字"""
@@ -475,6 +595,23 @@ class Game:
             self.player2.draw(self.screen)
         for enemy in self.enemy_fishes:
             enemy.draw(self.screen)
+
+    def _return_to_login(self):
+        # 返回登录界面的逻辑
+        global LoginScreen
+        if LoginScreen is None:
+            # 延迟导入，解决循环导入问题
+            from core.begin_login import LoginScreen
+        
+        # 恢复游戏状态
+        pygame.mixer.music.unpause()
+        pygame.mouse.set_visible(True)
+        pygame.mouse.set_cursor(pygame.SYSTEM_CURSOR_ARROW)
+        
+        # 退出当前循环，启动登录界面
+        self.running = False  # 标记退出当前循环
+        login_screen = LoginScreen()
+        login_screen.run()
 
     def run(self):
         """游戏主循环"""
