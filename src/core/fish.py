@@ -42,8 +42,8 @@ class PlayerFish(Fish):
         self.frame_timer = 0
 
         # 初始化尺寸（从帧获取）
-        self.width = self.current_frames[0].get_width()
-        self.height = self.current_frames[0].get_height()
+        self.width = self.current_frames[0].get_width() + 2.5
+        self.height = self.current_frames[0].get_height() + 2
 
         # 初始位置（屏幕中央）
         self.x = SCREEN_WIDTH // 2

@@ -17,10 +17,10 @@ UI_TEXT_COLOR = (255, 255, 255)
 
 # ======================== 玩家鱼配置 ========================
 PLAYER_MOVE_SPEED = 5
-PLAYER_BASE_SCALE = (50, 40)    # size=1的基础尺寸
+PLAYER_BASE_SCALE = (25, 20)    # size=1的基础尺寸
 PLAYER_SCALE_GROWTH = (2.5, 2)   # 每升1级增加的像素
 PLAYER_INITIAL_BLOOD = 5        # 初始血量
-PLAYER_SPEED_DECREASE_PER_SIZE = 0.1  # 每级速度减少量
+PLAYER_SPEED_DECREASE_PER_SIZE = 0.05  # 每级速度减少量
 PLAYER_MAX_SIZE = 25            # 玩家最大尺寸限制
 PLAYER_GROWTH_SCORE = 10        # 每次成长需要的分数
 
@@ -31,9 +31,10 @@ SCORE_MIN_EARN = 1              # 最小得分（即使吃掉最小的鱼也能�
 
 # ======================== 敌对鱼配置 ========================
 ENEMY_BASE_SCALE = (25, 20)     # size=1的基础尺寸
-ENEMY_SCALE_GROWTH = (5, 4)    # 每升1级增加的像素
-MAX_ENEMY_COUNT = 10             # 屏幕中最大敌对鱼数量
-ENEMY_SPAWN_PROBABILITY = 0.05  # 每帧生成新鱼的概率
+ENEMY_SCALE_GROWTH = (2.5, 2)    # 每升1级增加的像素
+MAX_ENEMY_COUNT = 15             # 屏幕中最大敌对鱼数量
+ENEMY_SPAWN_PROBABILITY = 0.08  # 每帧生成新鱼的概率
+ENEMY_BIG_FISH_SPAWN_PROBABILITY = 0.4  # 大鱼生成概率（降低）
 ENEMY_SPEED_RANGE = (1, 3)      # 敌对鱼速度范围（随尺寸增大减速）
 ENEMY_SPAWN_Y_MIN = UI_BAR_HEIGHT + 50  # Y轴最小值
 ENEMY_SPAWN_Y_MAX = SCREEN_HEIGHT - 50  # Y轴最大值

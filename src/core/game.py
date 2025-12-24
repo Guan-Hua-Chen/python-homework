@@ -61,7 +61,7 @@ class Game:
     def spawn_initial_enemies(self):
         """初始生成少量敌对鱼，包含比玩家小和大的鱼，提升挑战性"""
         if self.mode == "double":
-            initial_count = min(6, MAX_ENEMY_COUNT)  # 双人模式增加敌人数量
+            initial_count = min(8, MAX_ENEMY_COUNT)  # 双人模式增加初始敌人数量
             # 1. 比玩家小
             self.spawn_random_enemy(force_size=self.player1.size - 1 if self.player1.size > 1 else 1)
             # 2. 比玩家大
@@ -73,7 +73,7 @@ class Game:
             for _ in range(initial_count - 4):
                 self.spawn_random_enemy()
         else:  # 单人模式
-            initial_count = min(3, MAX_ENEMY_COUNT)
+            initial_count = min(5, MAX_ENEMY_COUNT)  # 单人模式增加初始敌人数量
             # 1. 比玩家小
             self.spawn_random_enemy(force_size=self.player1.size - 1 if self.player1.size > 1 else 1)
             # 2. 比玩家大
@@ -104,21 +104,22 @@ class Game:
         if force_size is not None:
             enemy_size = max(min_size, min(max_size, force_size))
         else:
-            # 生成时有一定概率比玩家大或小
-            if random.random() < 0.5:
-                # 50%概率比玩家小
+            # 生成时根据概率决定是否生成大鱼
+            if random.random() < ENEMY_BIG_FISH_SPAWN_PROBABILITY:
+                # 生成大鱼（比当前最小玩家大）
+                if self.mode == "double":
+                    max_player_size = max(self.player1.size, self.player2.size)
+                else:
+                    max_player_size = self.player1.size
+                enemy_size = random.randint(min(max_player_size + 1, min_size), max_size)
+            else:
+                # 生成小鱼（比当前最大玩家小）
                 if self.mode == "double":
                     max_player_size = max(self.player1.size, self.player2.size)
                 else:
                     max_player_size = self.player1.size
                 enemy_size = random.randint(min_size, max(max_player_size - 1, min_size))
-            else:
-                # 50%概率比玩家大
-                if self.mode == "double":
-                    max_player_size = max(self.player1.size, self.player2.size)
-                else:
-                    max_player_size = self.player1.size
-                enemy_size = random.randint(min(max_player_size + 1, max_size), max_size)
+            
             # 若范围非法则退回全范围
             if enemy_size < min_size or enemy_size > max_size:
                 enemy_size = random.randint(min_size, max_size)
