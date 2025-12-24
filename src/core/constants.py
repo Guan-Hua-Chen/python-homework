@@ -20,17 +20,21 @@ PLAYER_MOVE_SPEED = 5
 PLAYER_BASE_SCALE = (50, 40)    # size=1的基础尺寸
 PLAYER_SCALE_GROWTH = (2.5, 2)   # 每升1级增加的像素
 PLAYER_INITIAL_BLOOD = 5        # 初始血量
+PLAYER_SPEED_DECREASE_PER_SIZE = 0.1  # 每级速度减少量
+PLAYER_MAX_SIZE = 20            # 玩家最大尺寸限制
+PLAYER_GROWTH_SCORE = 10        # 每次成长需要的分数
 
 # ======================== 敌对鱼配置 ========================
 ENEMY_BASE_SCALE = (25, 20)     # size=1的基础尺寸
 ENEMY_SCALE_GROWTH = (5, 4)    # 每升1级增加的像素
 MAX_ENEMY_COUNT = 10             # 屏幕中最大敌对鱼数量
 ENEMY_SPAWN_PROBABILITY = 0.05  # 每帧生成新鱼的概率
-ENEMY_SPEED_RANGE = (1, 3)      # 敌对鱼速度范围（随尺寸增大提速）
+ENEMY_SPEED_RANGE = (1, 3)      # 敌对鱼速度范围（随尺寸增大减速）
 ENEMY_SPAWN_Y_MIN = UI_BAR_HEIGHT + 50  # Y轴最小值
 ENEMY_SPAWN_Y_MAX = SCREEN_HEIGHT - 50  # Y轴最大值
-ENEMY_SIZE_MAX_RATIO = 1        # 敌方鱼最大size = 玩家size + 此值
+ENEMY_SIZE_MAX_RATIO = 3        # 敌方鱼最大size = 玩家size + 此值
 ENEMY_SIZE_MIN = 1              # 敌方鱼最小size
+ENEMY_SPEED_DECREASE_PER_SIZE = 0.05  # 敌鱼每级速度减少量
 
 # ======================== 资源路径配置 ========================
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

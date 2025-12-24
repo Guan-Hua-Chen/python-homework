@@ -443,11 +443,13 @@ class Game:
             font = pygame.font.Font(None, UI_FONT_SIZE)
         
         # 绘制玩家1信息
-        self._draw_text(font, f"玩家1 - 血量: {self.player1.blood} - 分数: {self.player1.score}", (150, UI_BAR_HEIGHT//2))
+        player1_info = f"玩家1 - 血量: {self.player1.blood} - 分数: {self.player1.score} - 尺寸: {self.player1.size}"
+        self._draw_text(font, player1_info, (150, UI_BAR_HEIGHT//2))
         
         # 双人模式下绘制玩家2信息
         if self.mode == "double":
-            self._draw_text(font, f"玩家2 - 血量: {self.player2.blood} - 分数: {self.player2.score}", (SCREEN_WIDTH - 150, UI_BAR_HEIGHT//2))
+            player2_info = f"玩家2 - 血量: {self.player2.blood} - 分数: {self.player2.score} - 尺寸: {self.player2.size}"
+            self._draw_text(font, player2_info, (SCREEN_WIDTH - 150, UI_BAR_HEIGHT//2))
 
     def _draw_text(self, font, text, pos):
         """辅助方法：绘制居中文字"""
@@ -511,17 +513,6 @@ class Game:
 
         pygame.quit()
 
-# 便捷函数：启动单人模式
-def run_single_player():
-    """启动单人模式"""
-    game = Game(mode="single")
-    game.run()
-
-# 便捷函数：启动双人模式
-def run_double_player():
-    """启动双人模式"""
-    game = Game(mode="double")
-    game.run()
 
 # if __name__ == '__main__':
 #     # 可以通过命令行参数选择模式，或者直接指定

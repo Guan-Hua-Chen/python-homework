@@ -32,7 +32,8 @@ class PlayerFish(Fish):
         self.score = 0
         self.blood = PLAYER_INITIAL_BLOOD  # 初始血量
         self.direction = "right"  # 初始方向
-        self.move_speed = PLAYER_MOVE_SPEED
+        self.base_move_speed = PLAYER_MOVE_SPEED  # 基础移动速度
+        self.move_speed = self.base_move_speed
 
         # 动画相关（加载size=1的帧）
         self.assets = ResourceLoader.load_player_fish_gifs(self.size)
@@ -50,7 +51,10 @@ class PlayerFish(Fish):
 
         # 新增：无敌时间机制
         self.invincible_timer = 0  # 毫秒
-        self.INVINCIBLE_DURATION = 1000  # 500ms无敌
+        self.INVINCIBLE_DURATION = 1000  # 1000ms无敌
+
+        # 新增：成长相关
+        self.next_growth_score = PLAYER_GROWTH_SCORE  # 下次成长需要的分数
 
     def update_frame(self, dt):
         """更新动画帧"""
@@ -71,16 +75,27 @@ class PlayerFish(Fish):
             self.frame_timer = 0
 
     def grow(self):
-        """玩家成长核心逻辑：size+1，更新尺寸和动画"""
-        self.size += 1
-        # 重新加载对应size的动画帧（视觉尺寸变大）
-        self.assets = ResourceLoader.load_player_fish_gifs(self.size)
-        self.current_frames, self.current_delays = self.assets[self.direction]
-        # 更新碰撞/绘制尺寸
-        self.width = self.current_frames[0].get_width()
-        self.height = self.current_frames[0].get_height()
+        """玩家成长核心逻辑：更新分数，达到阈值时size+1，更新尺寸和动画"""
+        # 增加分数
         self.score += 10
-
+        
+        # 检查是否达到成长阈值
+        if self.score >= self.next_growth_score and self.size < PLAYER_MAX_SIZE:
+            self.size += 1
+            # 重新加载对应size的动画帧（视觉尺寸变大）
+            self.assets = ResourceLoader.load_player_fish_gifs(self.size)
+            self.current_frames, self.current_delays = self.assets[self.direction]
+            # 更新碰撞/绘制尺寸
+            self.width = self.current_frames[0].get_width()
+            self.height = self.current_frames[0].get_height()
+            
+            # 更新速度（尺寸越大速度越慢）
+            self.move_speed = max(1.0, self.base_move_speed - (self.size - 1) * PLAYER_SPEED_DECREASE_PER_SIZE)
+            
+            # 更新下次成长需要的分数
+            self.next_growth_score = self.size * PLAYER_GROWTH_SCORE + self.next_growth_score
+            
+           
     def lose_blood(self):
         """扣血逻辑：血量-1，返回是否存活。若处于无敌则不扣血。"""
         if self.invincible_timer > 0:
@@ -124,7 +139,10 @@ class EnemyFish(Fish):
         # 敌对鱼属性
         self.fish_type = fish_type
         self.direction = direction
-        self.speed = speed
+        
+        # 根据尺寸计算速度，尺寸越大速度越慢
+        self.base_speed = speed
+        self.speed = max(0.5, speed - (size - 1) * ENEMY_SPEED_DECREASE_PER_SIZE)
 
         # 加载对应动画资源（根据size）
         enemy_assets = ResourceLoader.load_enemy_fish_gifs(size)
