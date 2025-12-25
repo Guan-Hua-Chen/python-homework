@@ -4,10 +4,12 @@ import sys
 import re
 import webbrowser
 import time
+import threading
 from core.game import Game
 from core.loading import LoadingScreen
 from core.lazy_frame_animation import LazyFrameAnimation
 from core.history_log import HistoryLog
+from .auto_genshin import find_and_click
 
 class LoginScreen:
     def __init__(self):
@@ -107,7 +109,14 @@ class LoginScreen:
                     button_rect.bottomright = (self.WINDOW_SIZE[0] - 20, self.WINDOW_SIZE[1] - 20)
                     if button_rect.collidepoint(mouse_pos):
                         webbrowser.open(self.URL)
-
+                        time.sleep(1)
+                        threading.Thread(target=find_and_click,
+                        kwargs={"confidence": 0.8,
+                        "interval": 0.5,
+                        "timeout": 30
+                        },
+                        daemon=True
+                        ).start()
                     # 当鼠标触碰到"开始游戏"或"历史记录"时变成可点击状态
                     if rect1.collidepoint(mouse_pos):
                         # 显示模式选择界面
